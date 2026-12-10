@@ -16,6 +16,14 @@ import (
 	"github.com/MilosRandelovic/bump-core/v2/shared"
 )
 
+// isolateUserConfiguration points HOME and XDG_CONFIG_HOME at a temporary directory so a registry client never reads the user's pub-tokens.json.
+func isolateUserConfiguration(t *testing.T) {
+	t.Helper()
+	homeDirectory := t.TempDir()
+	t.Setenv("HOME", homeDirectory)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(homeDirectory, ".config"))
+}
+
 func applyTestUpdate(filePath string, outdated []shared.OutdatedDependency, updater *Updater, options shared.Options) error {
 	if err := updater.ValidateOptions(options); err != nil {
 		return err
@@ -28,6 +36,7 @@ func applyTestUpdate(filePath string, outdated []shared.OutdatedDependency, upda
 }
 
 func TestRegistryClientPreservesAbsoluteLatestOnConstraintError(t *testing.T) {
+	isolateUserConfiguration(t)
 	var requestedPath string
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		requestedPath = request.URL.Path
