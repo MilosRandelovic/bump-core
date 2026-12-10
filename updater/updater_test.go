@@ -436,8 +436,7 @@ func TestCheckOutdatedEndToEndWithNPMRegistry(t *testing.T) {
 	}))
 	defer registry.Close()
 
-	project := t.TempDir()
-	filePath := filepath.Join(project, "package.json")
+	filePath := filepath.Join(t.TempDir(), "package.json")
 	dependency := shared.Dependency{
 		BaseDependency: shared.BaseDependency{
 			Name:            "example",
@@ -456,7 +455,7 @@ func TestCheckOutdatedEndToEndWithNPMRegistry(t *testing.T) {
 		[]shared.Dependency{dependency},
 		shared.NPM,
 		shared.Options{NoCache: true},
-		project,
+		"",
 		func(update shared.Progress) { progress = append(progress, [2]int{update.Current, update.Total}) },
 		func(format string, args ...any) { fmt.Fprintf(&logs, format, args...) },
 	)
