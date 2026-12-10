@@ -2,10 +2,10 @@
 
 ## [2.2.2]
 
-- Fail the symlink and hard-link tests when the environment cannot create a link instead of skipping them
-- Remove tests that repeated other tests or exercised no bump-core code, and test that cache saves drop expired entries and that hosted Pub URLs ending in a slash reach the API path
-- Return stateless npm and Pub pattern providers and drop the Pub configuration error path that parsing never took
+- Return stateless npm and Pub pattern providers, so a zero-value Updater needs no initialization
+- Drop the Pub configuration error path, which parsing never took
 - Stop cleaning expired cache entries before a save that already drops them
+- Trim the test suite: link tests fail instead of skipping, duplicate tests are gone, and tests no longer read the user's npm or Pub configuration
 
 ## [2.2.1]
 
