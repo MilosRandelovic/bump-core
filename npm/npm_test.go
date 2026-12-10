@@ -28,6 +28,7 @@ func applyTestUpdate(filePath string, outdated []shared.OutdatedDependency, upda
 }
 
 func TestRegistryClientPreservesAbsoluteLatestOnConstraintError(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(response, `{"dist-tags":{"latest":"1.7.0"},"versions":{"1.0.0":{"version":"1.0.0"},"1.7.0":{"version":"1.7.0"}}}`)
@@ -46,6 +47,7 @@ func TestRegistryClientPreservesAbsoluteLatestOnConstraintError(t *testing.T) {
 }
 
 func TestRegistryClientMinimumAgeSelectsNewestEligibleVersion(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	now := time.Date(2026, time.August, 16, 12, 0, 0, 0, time.UTC)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
@@ -80,6 +82,7 @@ func TestRegistryClientMinimumAgeSelectsNewestEligibleVersion(t *testing.T) {
 }
 
 func TestRegistryClientMinimumAgeReturnsNoCandidateWhenAllVersionsAreYoung(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	now := time.Date(2026, time.August, 16, 12, 0, 0, 0, time.UTC)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
@@ -97,6 +100,7 @@ func TestRegistryClientMinimumAgeReturnsNoCandidateWhenAllVersionsAreYoung(t *te
 }
 
 func TestRegistryClientMinimumAgeRejectsUnverifiableVersions(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(response, `{"dist-tags":{"latest":"1.0.0"},"versions":{"1.0.0":{"version":"1.0.0"}},"time":{}}`)
@@ -877,6 +881,7 @@ func TestGetAuthTokenForRegistryUsesLongestPathPrefix(t *testing.T) {
 }
 
 func TestRegistryClientSendsPathScopedAuthToken(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	var receivedAuthorization string
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		receivedAuthorization = request.Header.Get("Authorization")

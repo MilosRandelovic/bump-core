@@ -429,13 +429,15 @@ func TestProductionCheckClassifiesConstraintMismatch(t *testing.T) {
 }
 
 func TestCheckOutdatedEndToEndWithNPMRegistry(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	registry := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(response, `{"dist-tags":{"latest":"1.2.0"},"versions":{"1.0.0":{"version":"1.0.0"},"1.2.0":{"version":"1.2.0"}}}`)
 	}))
 	defer registry.Close()
 
-	filePath := filepath.Join(t.TempDir(), "package.json")
+	project := t.TempDir()
+	filePath := filepath.Join(project, "package.json")
 	dependency := shared.Dependency{
 		BaseDependency: shared.BaseDependency{
 			Name:            "example",
@@ -454,7 +456,7 @@ func TestCheckOutdatedEndToEndWithNPMRegistry(t *testing.T) {
 		[]shared.Dependency{dependency},
 		shared.NPM,
 		shared.Options{NoCache: true},
-		"",
+		project,
 		func(update shared.Progress) { progress = append(progress, [2]int{update.Current, update.Total}) },
 		func(format string, args ...any) { fmt.Fprintf(&logs, format, args...) },
 	)
