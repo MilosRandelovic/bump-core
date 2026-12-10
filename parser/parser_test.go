@@ -18,13 +18,14 @@ func TestParseDependenciesRejectsUnsupportedRegistry(t *testing.T) {
 
 func TestParseDependenciesDelegatesByRegistry(t *testing.T) {
 	tests := []struct {
-		name         string
-		fileName     string
-		content      string
-		registryType shared.RegistryType
+		name           string
+		fileName       string
+		content        string
+		registryType   shared.RegistryType
+		dependencyName string
 	}{
-		{name: "npm", fileName: "package.json", content: "{\n  \"dependencies\": {\n    \"react\": \"^18.0.0\"\n  }\n}\n", registryType: shared.NPM},
-		{name: "pub", fileName: "pubspec.yaml", content: "name: example\ndependencies:\n  http: ^0.13.5\n", registryType: shared.Pub},
+		{name: "npm", fileName: "package.json", content: "{\n  \"dependencies\": {\n    \"react\": \"^18.0.0\"\n  }\n}\n", registryType: shared.NPM, dependencyName: "react"},
+		{name: "pub", fileName: "pubspec.yaml", content: "name: example\ndependencies:\n  http: ^0.13.5\n", registryType: shared.Pub, dependencyName: "http"},
 	}
 
 	for _, test := range tests {
@@ -37,7 +38,7 @@ func TestParseDependenciesDelegatesByRegistry(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(dependencies) != 1 || dependencies[0].FilePath != filePath {
+			if len(dependencies) != 1 || dependencies[0].Name != test.dependencyName || dependencies[0].FilePath != filePath {
 				t.Fatalf("expected one dependency from %s, got %#v", filePath, dependencies)
 			}
 		})
