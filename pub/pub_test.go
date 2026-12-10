@@ -800,6 +800,7 @@ func TestRegistryClientCachesPubConfiguration(t *testing.T) {
 	if first.AuthToken != "first-token" || second.AuthToken != first.AuthToken {
 		t.Fatalf("tokens = (%q, %q), expected cached first token", first.AuthToken, second.AuthToken)
 	}
+	// An empty registry URL resolves to the pub.dev entry parsePubConfig seeds.
 	if defaultRegistry := client.resolveRegistry(context.Background(), ""); defaultRegistry.URL != "https://pub.dev" {
 		t.Fatalf("empty registry URL resolved to %#v, expected pub.dev", defaultRegistry)
 	}

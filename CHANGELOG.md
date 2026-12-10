@@ -2,8 +2,7 @@
 
 ## [2.2.2]
 
-- Return stateless npm and Pub pattern providers, so a zero-value Updater needs no initialization
-- Drop the Pub configuration error path, which parsing never took
+- Stop `GetPatternProvider` writing to its Updater: it returns a fresh provider on each call
 - Stop cleaning expired cache entries before a save that already drops them
 - Trim the test suite: link tests fail instead of skipping, duplicate tests are gone, and tests no longer read the user's npm or Pub configuration
 
