@@ -223,7 +223,7 @@ func (client *RegistryClient) resolveRegistry(ctx context.Context, registryURL s
 		return registryConfig{URL: registryURL}
 	}
 
-	// parsePubConfig always seeds pub.dev, so an empty registry URL resolves to it.
+	// parsePubConfig always seeds pub.dev, so an empty registry URL resolves to it; TestRegistryClientCachesPubConfiguration holds this.
 	return config.Registries["pub.dev"]
 }
 
