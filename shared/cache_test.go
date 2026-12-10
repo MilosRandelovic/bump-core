@@ -461,6 +461,28 @@ func TestCacheExpiredCleanup(t *testing.T) {
 
 }
 
+func TestCacheSaveEntriesDropsExpiredEntries(t *testing.T) {
+	cachePath := getTestCachePath(t)
+	cache := newTestCache(t, cachePath)
+	cache.Set(CacheEntry{PackageName: "expired", Type: "npm", Constraint: "*", Expiry: cacheTestTime.Add(-time.Hour)})
+	cache.Set(CacheEntry{PackageName: "valid", Type: "npm", Constraint: "*", Expiry: cacheTestTime.Add(time.Hour)})
+	if err := cache.SaveEntries(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(cachePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var persisted cacheFile
+	if err := json.Unmarshal(data, &persisted); err != nil {
+		t.Fatal(err)
+	}
+	if len(persisted.Entries) != 1 || persisted.Entries[0].PackageName != "valid" {
+		t.Fatalf("saved entries = %#v, expected only the unexpired entry", persisted.Entries)
+	}
+}
+
 func TestConcurrentCacheSavesMergeEntries(t *testing.T) {
 	cachePath := filepath.Join(t.TempDir(), ".bump-cache")
 	first := newTestCache(t, cachePath)

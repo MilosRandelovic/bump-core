@@ -28,14 +28,20 @@ func applyTestUpdate(filePath string, outdated []shared.OutdatedDependency, upda
 }
 
 func TestRegistryClientPreservesAbsoluteLatestOnConstraintError(t *testing.T) {
+	var requestedPath string
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		requestedPath = request.URL.Path
 		response.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(response, `{"versions":[{"version":"1.0.0"},{"version":"1.7.0"}]}`)
 	}))
 	defer server.Close()
 
 	client := NewRegistryClient()
-	absolute, compatible, err := client.GetBothLatestVersions(context.Background(), "example", "^0.0.1", server.URL, shared.Options{}, nil)
+	// A hosted URL written with a trailing slash must not produce a double slash before the API path.
+	absolute, compatible, err := client.GetBothLatestVersions(context.Background(), "example", "^0.0.1", server.URL+"/", shared.Options{}, nil)
+	if requestedPath != "/api/packages/example" {
+		t.Fatalf("requested path = %q, expected /api/packages/example", requestedPath)
+	}
 	if !errors.Is(err, shared.ErrNoVersionsSatisfyConstraint) {
 		t.Fatalf("expected constraint error, got %v", err)
 	}
