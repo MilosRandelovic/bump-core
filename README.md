@@ -99,30 +99,6 @@ For the shared selector and version-policy rules, see [dependency selection](doc
 
 The persistent cache is stored as versioned JSON in `~/.bump-cache`. Concurrent checks and separate `bump` processes merge their entries during persistence rather than overwriting one another.
 
-## Project structure
-
-```txt
-cmd/bump-core/          # Sidecar binary entry point
-cmd/bump-mcp/           # MCP server entry point
-shared/                 # Common types, version utilities, interfaces, LogFunc
-parser/                 # Auto-detection and delegation
-updater/                # Core update checking logic
-npm/                    # npm ecosystem (package.json, .npmrc, npm registry)
-pub/                    # Dart/Flutter pub ecosystem (pubspec.yaml, pub registry)
-internal/
-├── dependency/          # Shared MCP and sidecar target selection
-├── mcp/                 # MCP tools and stdio server
-└── protocol/            # JSON sidecar protocol server
-```
-
-## Building
-
-```bash
-make build     # Build the sidecar and MCP binaries
-make test      # Run tests
-make clean     # Remove build artifacts
-```
-
 ## Frontends
 
 - [homebrew-bump](https://github.com/MilosRandelovic/homebrew-bump) — CLI tool (imports bump-core as a Go module)
