@@ -112,6 +112,7 @@ func TestRegistryClientMinimumAgeRejectsUnverifiableVersions(t *testing.T) {
 }
 
 func TestRegistryClientRejectsOversizedResponse(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Length", fmt.Sprint(maxRegistryResponseSize+1))
 		response.WriteHeader(http.StatusOK)
@@ -138,6 +139,7 @@ func (errorAfterRegistryLimitReader) Read(data []byte) (int, error) {
 }
 
 func TestRegistryClientRejectsOversizedStreamWithoutContentLength(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	previousTransport := http.DefaultTransport
 	http.DefaultTransport = registryRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		return &http.Response{

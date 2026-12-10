@@ -60,6 +60,7 @@ func TestRegistryClientPreservesAbsoluteLatestOnConstraintError(t *testing.T) {
 }
 
 func TestRegistryClientMinimumAgeSelectsNewestEligibleVersion(t *testing.T) {
+	isolateUserConfiguration(t)
 	now := time.Date(2026, time.August, 16, 12, 0, 0, 0, time.UTC)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
@@ -196,6 +197,7 @@ func TestParsePubspecLogsEmptyDependencySection(t *testing.T) {
 }
 
 func TestRegistryClientRejectsEmptyLatestVersion(t *testing.T) {
+	isolateUserConfiguration(t)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(response, `{"latest":{}}`)
@@ -210,6 +212,7 @@ func TestRegistryClientRejectsEmptyLatestVersion(t *testing.T) {
 }
 
 func TestRegistryClientRejectsOversizedResponse(t *testing.T) {
+	isolateUserConfiguration(t)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Length", fmt.Sprint(maxRegistryResponseSize+1))
 		response.WriteHeader(http.StatusOK)
@@ -236,6 +239,7 @@ func (errorAfterRegistryLimitReader) Read(data []byte) (int, error) {
 }
 
 func TestRegistryClientRejectsOversizedStreamWithoutContentLength(t *testing.T) {
+	isolateUserConfiguration(t)
 	previousTransport := http.DefaultTransport
 	http.DefaultTransport = registryRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		return &http.Response{
