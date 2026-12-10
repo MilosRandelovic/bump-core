@@ -22,7 +22,6 @@ type RegistryClient struct {
 	currentTime func() time.Time
 	configOnce  sync.Once
 	config      *pubConfig
-	configErr   error
 }
 
 func (client *RegistryClient) log(ctx context.Context, format string, args ...any) {
@@ -55,10 +54,7 @@ func NewRegistryClient() *RegistryClient {
 // GetLatestVersionFromRegistry returns the package's latest eligible version from Pub or a hosted registry.
 // It applies configured authentication, honors minimum-age filtering, and uses cache when non-nil.
 func (client *RegistryClient) GetLatestVersionFromRegistry(ctx context.Context, packageName, registryURL string, options shared.Options, cache *shared.Cache) (string, error) {
-	targetRegistry, err := client.resolveRegistry(ctx, registryURL)
-	if err != nil {
-		return "", err
-	}
+	targetRegistry := client.resolveRegistry(ctx, registryURL)
 
 	// Check cache first if enabled
 	if cache != nil {
@@ -117,10 +113,7 @@ func (client *RegistryClient) GetLatestVersionFromRegistry(ctx context.Context, 
 // GetBothLatestVersions returns the latest eligible Pub version and the latest one satisfying constraint.
 // It preserves the absolute result when returning ErrNoVersionsSatisfyConstraint and uses cache when non-nil.
 func (client *RegistryClient) GetBothLatestVersions(ctx context.Context, packageName, constraint, registryURL string, options shared.Options, cache *shared.Cache) (absoluteLatest string, constraintLatest string, err error) {
-	targetRegistry, err := client.resolveRegistry(ctx, registryURL)
-	if err != nil {
-		return "", "", err
-	}
+	targetRegistry := client.resolveRegistry(ctx, registryURL)
 
 	// Check cache first if enabled
 	if cache != nil {
@@ -212,35 +205,26 @@ func (client *RegistryClient) now() time.Time {
 	return time.Now()
 }
 
-func (client *RegistryClient) resolveRegistry(ctx context.Context, registryURL string) (registryConfig, error) {
+func (client *RegistryClient) resolveRegistry(ctx context.Context, registryURL string) registryConfig {
 	client.configOnce.Do(func() {
 		log := shared.LogFromContext(ctx)
 		if log == nil {
 			log = client.Log
 		}
-		client.config, client.configErr = parsePubConfig(log)
-		if client.configErr != nil {
-			client.configErr = fmt.Errorf("failed to parse pub config: %w", client.configErr)
-		}
+		client.config = parsePubConfig(log)
 	})
-	if client.configErr != nil {
-		return registryConfig{}, client.configErr
-	}
 	config := client.config
 
 	if registryURL != "" {
 		hostname := shared.ExtractHostname(registryURL)
 		if registryConfig, exists := config.Registries[hostname]; exists {
-			return registryConfig, nil
+			return registryConfig
 		}
-		return registryConfig{URL: registryURL}, nil
+		return registryConfig{URL: registryURL}
 	}
 
-	if pubDevConfig, exists := config.Registries["pub.dev"]; exists {
-		return pubDevConfig, nil
-	}
-
-	return registryConfig{URL: "https://pub.dev"}, nil
+	// parsePubConfig always seeds pub.dev, so an empty registry URL resolves to it.
+	return config.Registries["pub.dev"]
 }
 
 // fetchPackageInfo is a shared method to fetch package information from registries

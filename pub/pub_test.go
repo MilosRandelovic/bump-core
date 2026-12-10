@@ -750,10 +750,7 @@ func TestPubConfigLogsMalformedTokenFile(t *testing.T) {
 	}
 
 	var logs strings.Builder
-	config, err := parsePubConfig(func(format string, args ...any) { fmt.Fprintf(&logs, format, args...) })
-	if err != nil {
-		t.Fatal(err)
-	}
+	config := parsePubConfig(func(format string, args ...any) { fmt.Fprintf(&logs, format, args...) })
 	if config.Registries["pub.dev"].URL != "https://pub.dev" {
 		t.Fatalf("default registry missing: %#v", config)
 	}
@@ -784,15 +781,9 @@ func TestRegistryClientCachesPubConfiguration(t *testing.T) {
 	}
 	writeToken("first-token")
 	client := NewRegistryClient()
-	first, err := client.resolveRegistry(context.Background(), "https://packages.example.test/pub")
-	if err != nil {
-		t.Fatal(err)
-	}
+	first := client.resolveRegistry(context.Background(), "https://packages.example.test/pub")
 	writeToken("second-token")
-	second, err := client.resolveRegistry(context.Background(), "https://packages.example.test/pub")
-	if err != nil {
-		t.Fatal(err)
-	}
+	second := client.resolveRegistry(context.Background(), "https://packages.example.test/pub")
 	if first.AuthToken != "first-token" || second.AuthToken != first.AuthToken {
 		t.Fatalf("tokens = (%q, %q), expected cached first token", first.AuthToken, second.AuthToken)
 	}

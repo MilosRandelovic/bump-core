@@ -22,7 +22,7 @@ type registryConfig struct {
 
 // parsePubConfig parses pub configuration from various sources
 // This mimics how pub handles registry configuration
-func parsePubConfig(log shared.LogFunc) (*pubConfig, error) {
+func parsePubConfig(log shared.LogFunc) *pubConfig {
 	config := &pubConfig{
 		Registries: make(map[string]registryConfig),
 	}
@@ -39,7 +39,7 @@ func parsePubConfig(log shared.LogFunc) (*pubConfig, error) {
 		}
 	}
 
-	return config, nil
+	return config
 }
 
 // parsePubTokensConfig reads authentication tokens from dart pub cache
