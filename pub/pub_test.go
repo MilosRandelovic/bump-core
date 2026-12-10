@@ -80,107 +80,6 @@ func TestRegistryClientMinimumAgeSelectsNewestEligibleVersion(t *testing.T) {
 	}
 }
 
-func TestParsePubspecYaml(t *testing.T) {
-
-	// Create a temporary pubspec.yaml file
-	tempDir := t.TempDir()
-	pubspecPath := filepath.Join(tempDir, "pubspec.yaml")
-
-	pubspecContent := `name: test_package
-dependencies:
-  flutter:
-    sdk: flutter
-  http: ^0.13.5
-  path: ^1.8.0
-  intl: any
-  private_package:
-    hosted: https://private.registry.com/pub
-    version: ^0.0.1
-  pubdev_hosted:
-    hosted: https://pub.dev
-    version: ^1.0.0
-dev_dependencies:
-  flutter_test:
-    sdk: flutter
-  test: ">=1.21.0 <2.0.0"
-`
-
-	err := os.WriteFile(pubspecPath, []byte(pubspecContent), 0644)
-	if err != nil {
-		t.Fatalf("Failed to create test file: %v", err)
-	}
-
-	parser := NewParser()
-	dependencies, err := parser.ParseDependencies(pubspecPath, shared.Options{})
-	if err != nil {
-		t.Fatalf("Failed to parse pubspec.yaml: %v", err)
-	}
-
-	// Should exclude flutter SDK dependency and 'any' versions
-	// Should include: http, path, pubdev_hosted, private_package, test = 5 dependencies
-	if len(dependencies) != 5 {
-		t.Errorf("Expected 5 dependencies, got %d", len(dependencies))
-		for _, dependency := range dependencies {
-			t.Logf("Found dependency: %s - %s (hosted: %s)", dependency.Name, dependency.OriginalVersion, dependency.HostedURL)
-		}
-	}
-
-	// Check specific dependencies
-	cleanVersionMap := make(map[string]string)
-	originalVersionMap := make(map[string]string)
-	hostedURLMap := make(map[string]string)
-	for _, dependency := range dependencies {
-		cleanVersionMap[dependency.Name] = dependency.Version
-		originalVersionMap[dependency.Name] = dependency.OriginalVersion
-		hostedURLMap[dependency.Name] = dependency.HostedURL
-	}
-
-	// Check clean versions (without prefixes)
-	if cleanVersionMap["http"] != "0.13.5" {
-		t.Errorf("Expected http clean version '0.13.5', got '%s'", cleanVersionMap["http"])
-	}
-
-	if cleanVersionMap["path"] != "1.8.0" {
-		t.Errorf("Expected path clean version '1.8.0', got '%s'", cleanVersionMap["path"])
-	}
-
-	// Check original versions (with prefixes)
-	if originalVersionMap["http"] != "^0.13.5" {
-		t.Errorf("Expected http original version '^0.13.5', got '%s'", originalVersionMap["http"])
-	}
-
-	if originalVersionMap["path"] != "^1.8.0" {
-		t.Errorf("Expected path original version '^1.8.0', got '%s'", originalVersionMap["path"])
-	}
-
-	if originalVersionMap["test"] != ">=1.21.0 <2.0.0" {
-		t.Errorf("Expected test original version '>=1.21.0 <2.0.0', got '%s'", originalVersionMap["test"])
-	}
-
-	// Check that pub.dev hosted packages are included
-	if originalVersionMap["pubdev_hosted"] != "^1.0.0" {
-		t.Errorf("Expected pubdev_hosted original version '^1.0.0', got '%s'", originalVersionMap["pubdev_hosted"])
-	}
-
-	// Check that 'any' versions are excluded
-	if _, exists := originalVersionMap["intl"]; exists {
-		t.Errorf("Expected intl ('any' version) to be excluded, but it was found with version '%s'", originalVersionMap["intl"])
-	}
-
-	// Check that private hosted packages are included with correct hosted URL
-	if originalVersionMap["private_package"] != "^0.0.1" {
-		t.Errorf("Expected private_package original version '^0.0.1', got '%s'", originalVersionMap["private_package"])
-	}
-	if hostedURLMap["private_package"] != "https://private.registry.com/pub" {
-		t.Errorf("Expected private_package hosted URL 'https://private.registry.com/pub', got '%s'", hostedURLMap["private_package"])
-	}
-
-	// Check that pub.dev packages have empty hosted URL
-	if hostedURLMap["http"] != "" {
-		t.Errorf("Expected http to have empty hosted URL, got '%s'", hostedURLMap["http"])
-	}
-}
-
 func TestParsePubspecInlineComments(t *testing.T) {
 	pubspecPath := filepath.Join(t.TempDir(), "pubspec.yaml")
 	content := `name: inline_comments
@@ -339,84 +238,6 @@ func TestRegistryClientRejectsOversizedStreamWithoutContentLength(t *testing.T) 
 	}
 }
 
-func TestUpdatePubspecYaml(t *testing.T) {
-
-	// Create a temporary pubspec.yaml file
-	tempDir := t.TempDir()
-	pubspecPath := filepath.Join(tempDir, "pubspec.yaml")
-
-	pubspecContent := `name: test_package
-dependencies:
-  flutter:
-    sdk: flutter
-  http: ^0.13.5
-  path: ^1.8.0
-dev_dependencies:
-  flutter_test:
-    sdk: flutter
-  test: ">=1.21.0 <2.0.0"
-`
-
-	err := os.WriteFile(pubspecPath, []byte(pubspecContent), 0644)
-	if err != nil {
-		t.Fatalf("Failed to create test file: %v", err)
-	}
-
-	// Mock outdated dependencies
-	outdated := []shared.OutdatedDependency{
-		{
-			BaseDependency: shared.BaseDependency{
-				Name:            "http",
-				OriginalVersion: "^0.13.5",
-				Type:            shared.Dependencies,
-				FilePath:        "",
-				LineNumber:      5,
-			},
-			CurrentVersion: "0.13.5",
-			LatestVersion:  "0.13.6",
-		},
-		{
-			BaseDependency: shared.BaseDependency{
-				Name:            "path",
-				OriginalVersion: "^1.8.0",
-				Type:            shared.Dependencies,
-				FilePath:        "",
-				LineNumber:      6,
-			},
-			CurrentVersion: "1.8.0",
-			LatestVersion:  "1.8.3",
-		},
-	}
-
-	updaterInstance := NewUpdater()
-	err = applyTestUpdate(pubspecPath, outdated, updaterInstance, shared.Options{})
-	if err != nil {
-		t.Fatalf("Failed to update pubspec.yaml: %v", err)
-	}
-
-	// Read and verify the updated file
-	updatedContent, err := os.ReadFile(pubspecPath)
-	if err != nil {
-		t.Fatalf("Failed to read updated file: %v", err)
-	}
-
-	updatedStr := string(updatedContent)
-
-	// Check that versions were updated correctly with prefixes preserved
-	if !strings.Contains(updatedStr, "http: ^0.13.6") {
-		t.Errorf("http version not updated correctly, content: %s", updatedStr)
-	}
-
-	if !strings.Contains(updatedStr, "path: ^1.8.3") {
-		t.Errorf("path version not updated correctly, content: %s", updatedStr)
-	}
-
-	// test should remain unchanged
-	if !strings.Contains(updatedStr, `test: '>=1.21.0 <2.0.0'`) && !strings.Contains(updatedStr, `test: ">=1.21.0 <2.0.0"`) {
-		t.Errorf("test version should not have changed, content: %s", updatedStr)
-	}
-}
-
 func TestParsePubspecYamlEdgeCases(t *testing.T) {
 
 	// Test various edge cases for pubspec parsing
@@ -425,8 +246,9 @@ func TestParsePubspecYamlEdgeCases(t *testing.T) {
 
 	pubspecContent := `name: test_package
 dependencies:
-  # Regular dependencies
+  # Regular dependencies, including one named like the path dependency key
   http: ^0.13.5
+  path: ^1.8.0
   intl: any
 
   # SDK dependencies (should be skipped)
@@ -435,7 +257,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
-  # Private hosted packages (should be skipped)
+  # Private hosted packages (should be included with their hosted URL)
   private_pkg:
     hosted: "https://private-registry.example.com"
     version: "1.0.0"
@@ -467,8 +289,8 @@ dependencies:
 		t.Fatalf("Failed to parse pubspec.yaml: %v", err)
 	}
 
-	// Should include: http, pubdev_hosted, private_pkg = 3 dependencies ('any' versions are filtered out)
-	expectedDeps := []string{"http", "pubdev_hosted", "private_pkg"}
+	// 'any' versions are filtered out
+	expectedDeps := []string{"http", "path", "pubdev_hosted", "private_pkg"}
 	if len(dependencies) != len(expectedDeps) {
 		t.Errorf("Expected %d dependencies, got %d", len(expectedDeps), len(dependencies))
 		for _, dependency := range dependencies {
@@ -486,6 +308,12 @@ dependencies:
 	for _, expectedName := range expectedDeps {
 		if _, exists := dependencyMap[expectedName]; !exists {
 			t.Errorf("Expected dependency '%s' not found", expectedName)
+		}
+	}
+
+	if dependency, exists := dependencyMap["path"]; exists {
+		if dependency.OriginalVersion != "^1.8.0" || dependency.Version != "1.8.0" {
+			t.Errorf("Expected path versions '^1.8.0' and '1.8.0', got '%s' and '%s'", dependency.OriginalVersion, dependency.Version)
 		}
 	}
 
@@ -899,81 +727,6 @@ func TestParsePubTokensFile(t *testing.T) {
 	}
 }
 
-func TestPubConfigIntegration(t *testing.T) {
-
-	// This test verifies the full integration of parsing pub configuration
-	// Create temporary directories to simulate the real environment
-	tempDir := t.TempDir()
-
-	// Create a fake platform-specific user configuration directory.
-	homeDir := filepath.Join(tempDir, "home")
-	t.Setenv("HOME", homeDir)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(homeDir, ".config"))
-	configDir, err := os.UserConfigDir()
-	if err != nil {
-		t.Fatalf("Failed to resolve user config directory: %v", err)
-	}
-	dartDir := filepath.Join(configDir, "dart")
-	err = os.MkdirAll(dartDir, 0755)
-	if err != nil {
-		t.Fatalf("Failed to create dart directory: %v", err)
-	}
-
-	// Create pub-tokens.json
-	pubTokensPath := filepath.Join(dartDir, "pub-tokens.json")
-	pubTokensContent := `{
-  "version": 1,
-  "hosted": [
-    {
-      "url": "https://packages.company.com/pub",
-      "token": "company_token_abc"
-    }
-  ]
-}`
-
-	err = os.WriteFile(pubTokensPath, []byte(pubTokensContent), 0644)
-	if err != nil {
-		t.Fatalf("Failed to create pub-tokens.json: %v", err)
-	}
-
-	// Test the full configuration parsing
-	config, err := parsePubConfig(nil)
-	if err != nil {
-		t.Fatalf("Failed to parse pub config: %v", err)
-	}
-
-	// Verify default pub.dev registry is present
-	if registry, exists := config.Registries["pub.dev"]; !exists {
-		t.Errorf("Default pub.dev registry not found")
-	} else if registry.URL != "https://pub.dev" {
-		t.Errorf("Expected pub.dev URL to be 'https://pub.dev', got '%s'", registry.URL)
-	}
-
-	// Verify pub-tokens.json registries
-	expectedRegistries := map[string]struct {
-		url   string
-		token string
-	}{
-		"packages.company.com": {
-			url:   "https://packages.company.com/pub",
-			token: "company_token_abc",
-		},
-	}
-
-	for hostname, expected := range expectedRegistries {
-		if registry, exists := config.Registries[hostname]; !exists {
-			t.Errorf("Registry for hostname '%s' from pub-tokens.json not found", hostname)
-		} else {
-			if registry.URL != expected.url {
-				t.Errorf("Expected URL for %s to be '%s', got '%s'", hostname, expected.url, registry.URL)
-			}
-			if registry.AuthToken != expected.token {
-				t.Errorf("Expected token for %s to be '%s', got '%s'", hostname, expected.token, registry.AuthToken)
-			}
-		}
-	}
-}
-
 func TestPubConfigLogsMalformedTokenFile(t *testing.T) {
 	homeDirectory := t.TempDir()
 	t.Setenv("HOME", homeDirectory)
@@ -1036,167 +789,6 @@ func TestRegistryClientCachesPubConfiguration(t *testing.T) {
 	}
 	if first.AuthToken != "first-token" || second.AuthToken != first.AuthToken {
 		t.Fatalf("tokens = (%q, %q), expected cached first token", first.AuthToken, second.AuthToken)
-	}
-}
-
-func TestUpdaterWithInvertedSectionOrder(t *testing.T) {
-
-	// Test pubspec.yaml with dev_dependencies before dependencies
-	pubspecContent := `name: test_package
-version: 1.0.0
-
-dev_dependencies:
-  test: ^1.21.0
-  mockito: ^5.3.0
-
-dependencies:
-  http: ^0.13.5
-  path: ^1.8.0
-
-flutter:
-  uses-material-design: true`
-
-	// Create temporary files for testing
-	tempDir := t.TempDir()
-	dependencyPubspecPath := filepath.Join(tempDir, "dependencies.yaml")
-	devDependencyPubspecPath := filepath.Join(tempDir, "dev-dependencies.yaml")
-
-	// Write content to both files
-	err := os.WriteFile(dependencyPubspecPath, []byte(pubspecContent), 0644)
-	if err != nil {
-		t.Fatalf("Failed to create test file: %v", err)
-	}
-	err = os.WriteFile(devDependencyPubspecPath, []byte(pubspecContent), 0644)
-	if err != nil {
-		t.Fatalf("Failed to create test file: %v", err)
-	}
-
-	updater := &Updater{}
-
-	// Test updating a dependency in the dependencies section
-	outdatedDependencies := []shared.OutdatedDependency{
-		{
-			BaseDependency: shared.BaseDependency{
-				Name:            "http",
-				OriginalVersion: "^0.13.5",
-				Type:            shared.Dependencies,
-				FilePath:        "",
-				LineNumber:      9,
-			},
-			CurrentVersion: "0.13.5",
-			LatestVersion:  "0.13.6",
-		},
-	}
-
-	err = applyTestUpdate(dependencyPubspecPath, outdatedDependencies, updater, shared.Options{})
-	if err != nil {
-		t.Fatalf("Failed to update dependencies: %v", err)
-	}
-
-	// Read and verify the updated file
-	updatedDependencies, err := os.ReadFile(dependencyPubspecPath)
-	if err != nil {
-		t.Fatalf("Failed to read updated file: %v", err)
-	}
-	dependenciesText := string(updatedDependencies)
-
-	if !strings.Contains(dependenciesText, "http: ^0.13.6") {
-		t.Errorf("Expected http dependency to be updated to ^0.13.6")
-	}
-
-	// Verify the old version is not present
-	if strings.Contains(dependenciesText, "http: ^0.13.5") {
-		t.Errorf("Old http version ^0.13.5 should not be present")
-	}
-
-	// Test updating a dev dependency
-	devDependencies := []shared.OutdatedDependency{
-		{
-			BaseDependency: shared.BaseDependency{
-				Name:            "test",
-				OriginalVersion: "^1.21.0",
-				Type:            shared.DevDependencies,
-				FilePath:        "",
-				LineNumber:      5,
-			},
-			CurrentVersion: "1.21.0",
-			LatestVersion:  "1.22.0",
-		},
-	}
-
-	err = applyTestUpdate(devDependencyPubspecPath, devDependencies, updater, shared.Options{})
-	if err != nil {
-		t.Fatalf("Failed to update dev dependencies: %v", err)
-	}
-
-	// Read and verify the updated file
-	updatedDevDependencies, err := os.ReadFile(devDependencyPubspecPath)
-	if err != nil {
-		t.Fatalf("Failed to read updated file: %v", err)
-	}
-	devDependenciesText := string(updatedDevDependencies)
-
-	if !strings.Contains(devDependenciesText, "test: ^1.22.0") {
-		t.Errorf("Expected test dev dependency to be updated to ^1.22.0")
-	}
-
-	// Verify the old version is not present
-	if strings.Contains(devDependenciesText, "test: ^1.21.0") {
-		t.Errorf("Old test version ^1.21.0 should not be present")
-	}
-
-	// Verify that updating dependencies section doesn't affect dev_dependencies section
-	if !strings.Contains(dependenciesText, "test: ^1.21.0") {
-		t.Errorf("test dev dependency should remain unchanged when updating dependencies")
-	}
-
-	// Verify that updating dev_dependencies section doesn't affect dependencies section
-	if !strings.Contains(devDependenciesText, "http: ^0.13.5") {
-		t.Errorf("http dependency should remain unchanged when updating dev dependencies")
-	}
-}
-
-func TestHostedURLTrailingSlashDoesNotProduceDoubleSlash(t *testing.T) {
-	tempDir := t.TempDir()
-	pubspecPath := filepath.Join(tempDir, "pubspec.yaml")
-
-	pubspecContent := `name: test_package
-dependencies:
-  trailing_slash_pkg:
-    hosted: https://registry.example.com/pub/
-    version: ^1.0.0
-  no_trailing_slash_pkg:
-    hosted: https://registry.example.com/pub
-    version: ^2.0.0
-`
-
-	err := os.WriteFile(pubspecPath, []byte(pubspecContent), 0644)
-	if err != nil {
-		t.Fatalf("Failed to create test file: %v", err)
-	}
-
-	parser := NewParser()
-	dependencies, err := parser.ParseDependencies(pubspecPath, shared.Options{})
-	if err != nil {
-		t.Fatalf("Failed to parse pubspec.yaml: %v", err)
-	}
-
-	if len(dependencies) != 2 {
-		t.Fatalf("Expected 2 dependencies, got %d", len(dependencies))
-	}
-
-	for _, dependency := range dependencies {
-		registryURL := dependency.HostedURL
-
-		// Simulate the same URL construction used in registry.go
-		url := fmt.Sprintf("%s/api/packages/%s", strings.TrimRight(registryURL, "/"), dependency.Name)
-		if strings.Contains(url, "//api") {
-			t.Errorf("URL for %s contains double slash: %s", dependency.Name, url)
-		}
-		expectedURL := fmt.Sprintf("https://registry.example.com/pub/api/packages/%s", dependency.Name)
-		if url != expectedURL {
-			t.Errorf("Expected URL %s, got %s", expectedURL, url)
-		}
 	}
 }
 

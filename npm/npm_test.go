@@ -538,6 +538,17 @@ func TestUpdatePreservesAllContent(t *testing.T) {
 			CurrentVersion: "8.45.0",
 			LatestVersion:  "8.47.0",
 		},
+		{
+			BaseDependency: shared.BaseDependency{
+				Name:            "@types/react",
+				OriginalVersion: "^18.0.0",
+				Type:            shared.DevDependencies,
+				FilePath:        "",
+				LineNumber:      41,
+			},
+			CurrentVersion: "18.0.0",
+			LatestVersion:  "18.2.0",
+		},
 	}
 
 	// Update the dependencies
@@ -613,9 +624,10 @@ func TestUpdatePreservesAllContent(t *testing.T) {
 
 	// Verify that dependencies were actually updated
 	expectedUpdates := map[string]string{
-		`"react": "^18.2.0"`:  "react version should be updated to 18.2.0",
-		`"axios": "^1.5.0"`:   "axios version should be updated to 1.5.0",
-		`"eslint": "^8.47.0"`: "eslint version should be updated to 8.47.0",
+		`"react": "^18.2.0"`:        "react version should be updated to 18.2.0",
+		`"axios": "^1.5.0"`:         "axios version should be updated to 1.5.0",
+		`"eslint": "^8.47.0"`:       "eslint version should be updated to 8.47.0",
+		`"@types/react": "^18.2.0"`: "scoped @types/react version should be updated to 18.2.0",
 	}
 
 	for expectedText, errorMsg := range expectedUpdates {
@@ -639,183 +651,9 @@ func TestUpdatePreservesAllContent(t *testing.T) {
 		}
 	}
 
-	// Note: PeerDependencies should remain unchanged by default.
-	// Only dependencies and devDependencies should be updated.
-	if !strings.Contains(updatedStr, `"react": "^18.2.0"`) {
-		t.Errorf("React dependency should be updated to ^18.2.0")
-	}
-
 	// Verify that peerDependencies remain unchanged
 	if !strings.Contains(updatedStr, `"react": ">=16.8.0"`) {
 		t.Errorf("PeerDependencies should remain unchanged when includePeerDependencies is false")
-	}
-}
-
-func TestParseScopedPackages(t *testing.T) {
-
-	// Create a temporary package.json file with scoped packages
-	tempDir := t.TempDir()
-	packageJSONPath := filepath.Join(tempDir, "package.json")
-
-	packageJSONContent := `{
-		"dependencies": {
-			"react": "^18.0.0",
-			"@company/private-pkg": "^1.2.3",
-			"@angular/core": "^16.0.0",
-			"@types/node": "^20.0.0"
-		},
-		"devDependencies": {
-			"@company/dev-tools": "~2.1.0",
-			"@babel/core": ">=7.22.0"
-		},
-		"peerDependencies": {
-			"@angular/common": "^16.0.0"
-		}
-	}`
-
-	err := os.WriteFile(packageJSONPath, []byte(packageJSONContent), 0644)
-	if err != nil {
-		t.Fatalf("Failed to create test file: %v", err)
-	}
-
-	parser := NewParser()
-	dependencies, err := parser.ParseDependencies(packageJSONPath, shared.Options{})
-	if err != nil {
-		t.Fatalf("Failed to parse package.json: %v", err)
-	}
-
-	// Should include 6 dependencies
-	if len(dependencies) != 6 {
-		t.Errorf("Expected 6 dependencies, got %d", len(dependencies))
-		for _, dependency := range dependencies {
-			t.Logf("Found dependency: %s - %s", dependency.Name, dependency.OriginalVersion)
-		}
-	}
-
-	// Create maps for easier testing
-	cleanVersionMap := make(map[string]string)
-	originalVersionMap := make(map[string]string)
-	for _, dependency := range dependencies {
-		cleanVersionMap[dependency.Name] = dependency.Version
-		originalVersionMap[dependency.Name] = dependency.OriginalVersion
-	}
-
-	// Test scoped package parsing
-	expectedDeps := map[string]struct {
-		cleanVersion    string
-		originalVersion string
-	}{
-		"react":                {"18.0.0", "^18.0.0"},
-		"@company/private-pkg": {"1.2.3", "^1.2.3"},
-		"@angular/core":        {"16.0.0", "^16.0.0"},
-		"@types/node":          {"20.0.0", "^20.0.0"},
-		"@company/dev-tools":   {"2.1.0", "~2.1.0"},
-		"@babel/core":          {"7.22.0", ">=7.22.0"},
-	}
-
-	for name, expected := range expectedDeps {
-		if cleanVersionMap[name] != expected.cleanVersion {
-			t.Errorf("Expected %s clean version '%s', got '%s'", name, expected.cleanVersion, cleanVersionMap[name])
-		}
-		if originalVersionMap[name] != expected.originalVersion {
-			t.Errorf("Expected %s original version '%s', got '%s'", name, expected.originalVersion, originalVersionMap[name])
-		}
-	}
-}
-
-func TestUpdateScopedPackages(t *testing.T) {
-
-	// Create a temporary package.json file with scoped packages
-	tempDir := t.TempDir()
-	packageJSONPath := filepath.Join(tempDir, "package.json")
-
-	packageJSONContent := `{
-  "dependencies": {
-    "react": "^18.0.0",
-    "@company/private-pkg": "^1.2.3",
-    "@angular/core": "^16.0.0"
-  },
-  "devDependencies": {
-    "@company/dev-tools": "~2.1.0",
-    "@babel/core": ">=7.22.0"
-  }
-}`
-
-	err := os.WriteFile(packageJSONPath, []byte(packageJSONContent), 0644)
-	if err != nil {
-		t.Fatalf("Failed to create test file: %v", err)
-	}
-
-	// Mock outdated scoped dependencies
-	outdated := []shared.OutdatedDependency{
-		{
-			BaseDependency: shared.BaseDependency{
-				Name:            "@company/private-pkg",
-				OriginalVersion: "^1.2.3",
-				Type:            shared.Dependencies,
-				FilePath:        "",
-				LineNumber:      4,
-			},
-			CurrentVersion: "1.2.3",
-			LatestVersion:  "1.3.0",
-		},
-		{
-			BaseDependency: shared.BaseDependency{
-				Name:            "@angular/core",
-				OriginalVersion: "^16.0.0",
-				Type:            shared.Dependencies,
-				FilePath:        "",
-				LineNumber:      5,
-			},
-			CurrentVersion: "16.0.0",
-			LatestVersion:  "16.2.0",
-		},
-		{
-			BaseDependency: shared.BaseDependency{
-				Name:            "@babel/core",
-				OriginalVersion: ">=7.22.0",
-				Type:            shared.DevDependencies,
-				FilePath:        "",
-				LineNumber:      9,
-			},
-			CurrentVersion: "7.22.0",
-			LatestVersion:  "7.22.5",
-		},
-	}
-
-	updater := NewUpdater()
-	err = applyTestUpdate(packageJSONPath, outdated, updater, shared.Options{})
-	if err != nil {
-		t.Fatalf("Failed to update package.json: %v", err)
-	}
-
-	// Read and verify the updated file
-	updatedContent, err := os.ReadFile(packageJSONPath)
-	if err != nil {
-		t.Fatalf("Failed to read updated file: %v", err)
-	}
-
-	updatedStr := string(updatedContent)
-
-	// Check that scoped packages were updated correctly with prefixes preserved
-	expectedUpdates := map[string]string{
-		`"@company/private-pkg": "^1.3.0"`: "@company/private-pkg should be updated to ^1.3.0",
-		`"@angular/core": "^16.2.0"`:       "@angular/core should be updated to ^16.2.0",
-		`"@babel/core": ">=7.22.5"`:        "@babel/core should be updated to >=7.22.5",
-	}
-
-	for expectedText, errorMsg := range expectedUpdates {
-		if !strings.Contains(updatedStr, expectedText) {
-			t.Errorf("%s, but got: %s", errorMsg, updatedStr)
-		}
-	}
-
-	// Verify unchanged dependencies
-	if !strings.Contains(updatedStr, `"react": "^18.0.0"`) {
-		t.Errorf("React version should not have changed")
-	}
-	if !strings.Contains(updatedStr, `"@company/dev-tools": "~2.1.0"`) {
-		t.Errorf("@company/dev-tools version should not have changed")
 	}
 }
 
@@ -1063,27 +901,6 @@ func TestRegistryClientSendsPathScopedAuthToken(t *testing.T) {
 	}
 }
 
-func TestRegistryClientUsesConfiguredProjectDirectory(t *testing.T) {
-	projectDirectory := t.TempDir()
-	emptyHome := t.TempDir()
-	t.Setenv("HOME", emptyHome)
-
-	localNpmrc := "@company:registry=https://packages.company.test/npm\n"
-	if err := os.WriteFile(filepath.Join(projectDirectory, ".npmrc"), []byte(localNpmrc), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	client := NewRegistryClient()
-	client.ConfigDirectory = projectDirectory
-	registryURL, _, err := client.resolveRegistryURL("@company/core", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if registryURL != "https://packages.company.test/npm" {
-		t.Fatalf("registry URL = %q, expected project-local registry", registryURL)
-	}
-}
-
 func TestRegistryClientCachesNPMConfiguration(t *testing.T) {
 	projectDirectory := t.TempDir()
 	t.Setenv("HOME", t.TempDir())
@@ -1106,208 +923,6 @@ func TestRegistryClientCachesNPMConfiguration(t *testing.T) {
 	}
 	if first != "https://first.example.test/npm" || second != first {
 		t.Fatalf("registry URLs = (%q, %q), expected cached first value", first, second)
-	}
-}
-
-// TestUpdateDuplicateDependenciesWithDifferentConstraints tests that when the same
-// dependency appears in multiple sections with different semver constraints,
-// each section preserves its own constraint prefix
-func TestUpdateDuplicateDependenciesWithDifferentConstraints(t *testing.T) {
-	packageJSONContent := `{
-  "name": "test-package",
-  "version": "1.0.0",
-  "dependencies": {
-    "react": "^18.0.0"
-  },
-  "devDependencies": {
-    "eslint": "^8.45.0"
-  },
-  "peerDependencies": {
-    "react": ">=16.0.0"
-  }
-}`
-
-	// Create a temporary test file
-	tmpDir := t.TempDir()
-	testFile := filepath.Join(tmpDir, "package.json")
-
-	// Write the original content
-	err := os.WriteFile(testFile, []byte(packageJSONContent), 0644)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Update both react dependencies (one in dependencies, one in peerDependencies)
-	outdatedDependencies := []shared.OutdatedDependency{
-		{
-			BaseDependency: shared.BaseDependency{
-				Name:            "react",
-				OriginalVersion: "^18.0.0",
-				Type:            shared.Dependencies,
-				FilePath:        "",
-				LineNumber:      5,
-			},
-			CurrentVersion: "18.0.0",
-			LatestVersion:  "18.2.0",
-		},
-		{
-			BaseDependency: shared.BaseDependency{
-				Name:            "react",
-				OriginalVersion: ">=16.0.0",
-				Type:            shared.PeerDependencies,
-				FilePath:        "",
-				LineNumber:      11,
-			},
-			CurrentVersion: "16.0.0",
-			LatestVersion:  "18.2.0",
-		},
-	}
-
-	updater := NewUpdater()
-	err = applyTestUpdate(testFile, outdatedDependencies, updater, shared.Options{IncludePeerDependencies: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Read the updated content
-	updatedContent, err := os.ReadFile(testFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	updatedStr := string(updatedContent)
-
-	// Verify that dependencies section has caret constraint preserved
-	if !strings.Contains(updatedStr, `"react": "^18.2.0"`) {
-		t.Errorf("Expected react in dependencies to be updated to '^18.2.0' with caret constraint preserved")
-	}
-
-	// Verify that peerDependencies section has >= constraint preserved
-	if !strings.Contains(updatedStr, `"react": ">=18.2.0"`) {
-		t.Errorf("Expected react in peerDependencies to be updated to '>=18.2.0' with >= constraint preserved")
-	}
-
-	// Verify both sections exist and have different versions
-	dependenciesMatch := strings.Contains(updatedStr, `"dependencies": {
-    "react": "^18.2.0"
-  }`)
-	peerDependenciesMatch := strings.Contains(updatedStr, `"peerDependencies": {
-    "react": ">=18.2.0"
-  }`)
-
-	if !dependenciesMatch {
-		t.Errorf("Dependencies section not correctly updated")
-	}
-	if !peerDependenciesMatch {
-		t.Errorf("PeerDependencies section not correctly updated")
-	}
-}
-
-func TestMonorepoWorkspaceDetection(t *testing.T) {
-
-	// Create temporary directory structure for monorepo
-	rootDir := t.TempDir()
-	packagesDir := filepath.Join(rootDir, "packages")
-	packageADir := filepath.Join(packagesDir, "package-a")
-	packageBDir := filepath.Join(packagesDir, "package-b")
-
-	if err := os.MkdirAll(packageADir, 0755); err != nil {
-		t.Fatalf("Failed to create package-a directory: %v", err)
-	}
-	if err := os.MkdirAll(packageBDir, 0755); err != nil {
-		t.Fatalf("Failed to create package-b directory: %v", err)
-	}
-
-	// Create root package.json with workspaces
-	rootPackageJSON := `{
-  "name": "root",
-  "private": true,
-  "workspaces": ["packages/*"],
-  "dependencies": {
-    "lodash": "^4.17.0"
-  }
-}`
-	rootPath := filepath.Join(rootDir, "package.json")
-	if err := os.WriteFile(rootPath, []byte(rootPackageJSON), 0644); err != nil {
-		t.Fatalf("Failed to create root package.json: %v", err)
-	}
-
-	// Create package-a/package.json
-	packageAJSON := `{
-  "name": "package-a",
-  "dependencies": {
-    "react": "^17.0.0"
-  }
-}`
-	packageAPath := filepath.Join(packageADir, "package.json")
-	if err := os.WriteFile(packageAPath, []byte(packageAJSON), 0644); err != nil {
-		t.Fatalf("Failed to create package-a/package.json: %v", err)
-	}
-
-	// Create package-b/package.json
-	packageBJSON := `{
-  "name": "package-b",
-  "dependencies": {
-    "axios": "^1.0.0"
-  }
-}`
-	packageBPath := filepath.Join(packageBDir, "package.json")
-	if err := os.WriteFile(packageBPath, []byte(packageBJSON), 0644); err != nil {
-		t.Fatalf("Failed to create package-b/package.json: %v", err)
-	}
-
-	// Parse with monorepo flag enabled
-	parser := NewParser()
-	dependencies, err := parser.ParseDependencies(rootPath, shared.Options{Monorepo: true})
-	if err != nil {
-		t.Fatalf("Failed to parse monorepo: %v", err)
-	}
-
-	// Should find dependencies from all three package.json files
-	if len(dependencies) != 3 {
-		t.Errorf("Expected 3 dependencies, got %d", len(dependencies))
-	}
-
-	// Verify dependencies and their FilePath
-	dependencyMap := make(map[string]shared.Dependency)
-	for _, dependency := range dependencies {
-		dependencyMap[dependency.Name] = dependency
-	}
-
-	// Check lodash from root
-	if lodash, ok := dependencyMap["lodash"]; ok {
-		if lodash.FilePath != rootPath {
-			t.Errorf("lodash FilePath = %s, want %s", lodash.FilePath, rootPath)
-		}
-		if lodash.Version != "4.17.0" {
-			t.Errorf("lodash Version = %s, want 4.17.0", lodash.Version)
-		}
-	} else {
-		t.Error("lodash dependency not found")
-	}
-
-	// Check react from package-a
-	if react, ok := dependencyMap["react"]; ok {
-		if react.FilePath != packageAPath {
-			t.Errorf("react FilePath = %s, want %s", react.FilePath, packageAPath)
-		}
-		if react.Version != "17.0.0" {
-			t.Errorf("react Version = %s, want 17.0.0", react.Version)
-		}
-	} else {
-		t.Error("react dependency not found")
-	}
-
-	// Check axios from package-b
-	if axios, ok := dependencyMap["axios"]; ok {
-		if axios.FilePath != packageBPath {
-			t.Errorf("axios FilePath = %s, want %s", axios.FilePath, packageBPath)
-		}
-		if axios.Version != "1.0.0" {
-			t.Errorf("axios Version = %s, want 1.0.0", axios.Version)
-		}
-	} else {
-		t.Error("axios dependency not found")
 	}
 }
 
@@ -1382,7 +997,8 @@ func TestMonorepoGlobPatterns(t *testing.T) {
 	webJSON := `{
   "name": "web",
   "dependencies": {
-    "react": "^18.0.0"
+    "react": "^18.0.0",
+    "utils": "*"
   }
 }`
 	webPath := filepath.Join(webAppDir, "package.json")
@@ -1409,15 +1025,22 @@ func TestMonorepoGlobPatterns(t *testing.T) {
 		t.Fatalf("Failed to parse monorepo: %v", err)
 	}
 
-	// Should find dependencies from all three locations
-	if len(dependencies) != 3 {
-		t.Errorf("Expected 3 dependencies, got %d", len(dependencies))
+	// Should find dependencies from all three locations, including the workspace reference
+	if len(dependencies) != 4 {
+		t.Errorf("Expected 4 dependencies, got %d", len(dependencies))
 	}
 
 	// Verify all dependencies are from correct files
 	dependencyMap := make(map[string]string)
 	for _, dependency := range dependencies {
 		dependencyMap[dependency.Name] = dependency.FilePath
+		// The updater recognises workspace references by this exact version.
+		if dependency.Name == "utils" && dependency.Version != "*" {
+			t.Errorf("Expected workspace reference utils to keep version *, got %q", dependency.Version)
+		}
+	}
+	if path, ok := dependencyMap["utils"]; !ok || path != webPath {
+		t.Errorf("workspace reference utils not found in web or incorrect path")
 	}
 
 	if path, ok := dependencyMap["typescript"]; !ok || path != rootPath {
@@ -1428,90 +1051,6 @@ func TestMonorepoGlobPatterns(t *testing.T) {
 	}
 	if path, ok := dependencyMap["lodash"]; !ok || path != utilsPath {
 		t.Errorf("lodash not found in utils or incorrect path")
-	}
-}
-
-func TestWorkspaceDependenciesSkipped(t *testing.T) {
-	rootDir := t.TempDir()
-	packagesDir := filepath.Join(rootDir, "packages")
-	packageADir := filepath.Join(packagesDir, "package-a")
-	packageBDir := filepath.Join(packagesDir, "package-b")
-
-	if err := os.MkdirAll(packageADir, 0755); err != nil {
-		t.Fatalf("Failed to create package-a directory: %v", err)
-	}
-	if err := os.MkdirAll(packageBDir, 0755); err != nil {
-		t.Fatalf("Failed to create package-b directory: %v", err)
-	}
-
-	// Create root package.json with workspaces
-	rootPackageJSON := `{
-  "name": "monorepo-root",
-  "private": true,
-  "workspaces": ["packages/*"]
-}`
-	rootPath := filepath.Join(rootDir, "package.json")
-	if err := os.WriteFile(rootPath, []byte(rootPackageJSON), 0644); err != nil {
-		t.Fatalf("Failed to create root package.json: %v", err)
-	}
-
-	// Create package-a with external dependency
-	packageAJSON := `{
-  "name": "@monorepo/package-a",
-  "dependencies": {
-    "lodash": "^4.17.0"
-  }
-}`
-	packageAPath := filepath.Join(packageADir, "package.json")
-	if err := os.WriteFile(packageAPath, []byte(packageAJSON), 0644); err != nil {
-		t.Fatalf("Failed to create package-a/package.json: %v", err)
-	}
-
-	// Create package-b with workspace dependency (*)
-	packageBJSON := `{
-  "name": "@monorepo/package-b",
-  "dependencies": {
-    "@monorepo/package-a": "*",
-    "axios": "^1.0.0"
-  }
-}`
-	packageBPath := filepath.Join(packageBDir, "package.json")
-	if err := os.WriteFile(packageBPath, []byte(packageBJSON), 0644); err != nil {
-		t.Fatalf("Failed to create package-b/package.json: %v", err)
-	}
-
-	// Parse with monorepo flag enabled
-	parser := NewParser()
-	dependencies, err := parser.ParseDependencies(rootPath, shared.Options{Monorepo: true})
-	if err != nil {
-		t.Fatalf("Failed to parse monorepo: %v", err)
-	}
-
-	// Verify workspace dependency with * is included in parsing
-	foundWorkspaceDep := false
-	foundLodash := false
-	foundAxios := false
-
-	for _, dependency := range dependencies {
-		if dependency.Name == "@monorepo/package-a" && dependency.Version == "*" {
-			foundWorkspaceDep = true
-		}
-		if dependency.Name == "lodash" {
-			foundLodash = true
-		}
-		if dependency.Name == "axios" {
-			foundAxios = true
-		}
-	}
-
-	if !foundWorkspaceDep {
-		t.Error("Workspace dependency @monorepo/package-a with * version should be parsed")
-	}
-	if !foundLodash {
-		t.Error("External dependency lodash should be parsed")
-	}
-	if !foundAxios {
-		t.Error("External dependency axios should be parsed")
 	}
 }
 

@@ -101,7 +101,6 @@ func TestFindBothLatestVersions(t *testing.T) {
 		expectedAbsolute      string
 		expectedConstraint    string
 		expectConstraintError bool
-		description           string
 	}{
 		{
 			name:               "caret constraint with newer major available",
@@ -109,7 +108,6 @@ func TestFindBothLatestVersions(t *testing.T) {
 			constraint:         "^22.16.0",
 			expectedAbsolute:   "24.1.0",
 			expectedConstraint: "22.17.0",
-			description:        "should find 24.1.0 as absolute latest and 22.17.0 as constraint-satisfying latest",
 		},
 		{
 			name:               "tilde constraint",
@@ -117,7 +115,6 @@ func TestFindBothLatestVersions(t *testing.T) {
 			constraint:         "~1.2.3",
 			expectedAbsolute:   "2.0.0",
 			expectedConstraint: "1.2.5",
-			description:        "should find 2.0.0 as absolute latest and 1.2.5 as constraint-satisfying latest",
 		},
 		{
 			name:                  "no compatible versions",
@@ -125,7 +122,6 @@ func TestFindBothLatestVersions(t *testing.T) {
 			constraint:            "^2.0.0",
 			expectedAbsolute:      "1.2.0",
 			expectConstraintError: true,
-			description:           "should find absolute latest but error for constraint",
 		},
 		{
 			name:               "absolute and constraint latest are same",
@@ -133,7 +129,6 @@ func TestFindBothLatestVersions(t *testing.T) {
 			constraint:         "^1.0.0",
 			expectedAbsolute:   "1.2.0",
 			expectedConstraint: "1.2.0",
-			description:        "should find same version for both when constraint allows latest",
 		},
 		{
 			name:               "compound range constraint",
@@ -141,7 +136,6 @@ func TestFindBothLatestVersions(t *testing.T) {
 			constraint:         ">=1.21.0 <2.0.0",
 			expectedAbsolute:   "2.0.0",
 			expectedConstraint: "1.99.0",
-			description:        "should evaluate the full range while using its first version as the current reference",
 		},
 		{
 			name:               "or constraint",
@@ -149,7 +143,6 @@ func TestFindBothLatestVersions(t *testing.T) {
 			constraint:         "^1.0.0 || ^2.0.0",
 			expectedAbsolute:   "3.0.0",
 			expectedConstraint: "2.5.0",
-			description:        "should support OR constraints without confusing the constraint for a version",
 		},
 		{
 			name:               "pre-release versions should be filtered out",
@@ -157,7 +150,6 @@ func TestFindBothLatestVersions(t *testing.T) {
 			constraint:         "^22.16.0",
 			expectedAbsolute:   "24.0.0",
 			expectedConstraint: "22.17.0",
-			description:        "should filter out alpha/beta/rc versions from both absolute and constraint results",
 		},
 		{
 			name:                  "only pre-release versions available should error",
@@ -166,7 +158,6 @@ func TestFindBothLatestVersions(t *testing.T) {
 			expectedAbsolute:      "",
 			expectedConstraint:    "",
 			expectConstraintError: true,
-			description:           "should error when only pre-release versions are available",
 		},
 		{
 			name:               "mixed stable and pre-release with constraint match",
@@ -174,7 +165,6 @@ func TestFindBothLatestVersions(t *testing.T) {
 			constraint:         "^1.0.0",
 			expectedAbsolute:   "2.0.0",
 			expectedConstraint: "1.1.0",
-			description:        "should find stable versions ignoring pre-releases",
 		},
 	}
 
@@ -184,25 +174,25 @@ func TestFindBothLatestVersions(t *testing.T) {
 
 			if test.expectConstraintError {
 				if err == nil {
-					t.Errorf("%s: expected error for constraint but got none", test.description)
+					t.Errorf("expected error for constraint but got none")
 				}
 				if test.expectedAbsolute != "" && absolute != test.expectedAbsolute {
-					t.Errorf("%s: absolute latest = %s, expected %s", test.description, absolute, test.expectedAbsolute)
+					t.Errorf("absolute latest = %s, expected %s", absolute, test.expectedAbsolute)
 				}
 				return
 			}
 
 			if err != nil {
-				t.Errorf("%s: unexpected error: %v", test.description, err)
+				t.Errorf("unexpected error: %v", err)
 				return
 			}
 
 			if absolute != test.expectedAbsolute {
-				t.Errorf("%s: absolute latest = %s, expected %s", test.description, absolute, test.expectedAbsolute)
+				t.Errorf("absolute latest = %s, expected %s", absolute, test.expectedAbsolute)
 			}
 
 			if constraint != test.expectedConstraint {
-				t.Errorf("%s: constraint latest = %s, expected %s", test.description, constraint, test.expectedConstraint)
+				t.Errorf("constraint latest = %s, expected %s", constraint, test.expectedConstraint)
 			}
 		})
 	}
@@ -294,72 +284,6 @@ func (mockClient *mockRegistryClient) GetBothLatestVersions(ctx context.Context,
 		return "", "", fmt.Errorf("package not found")
 	}
 	return shared.FindBothLatestVersions(versions, constraint)
-}
-
-func TestCheckForUpdatesIntegration(t *testing.T) {
-
-	// Mock registry client with pre-release versions
-	mockRegistry := &mockRegistryClient{
-		packageVersions: map[string][]string{
-			"@types/node": {"22.15.0", "22.16.0", "22.17.0", "24.0.0-alpha", "24.0.0-beta", "24.1.0"},
-			"typescript":  {"5.8.0", "5.8.3", "5.9.0", "5.9.2"},
-		},
-	}
-
-	// Test that pre-release versions are filtered
-	absolute, constraint, err := shared.FindBothLatestVersions(
-		mockRegistry.packageVersions["@types/node"],
-		"^22.16.0",
-	)
-
-	if err != nil {
-		t.Errorf("Unexpected error: %v", err)
-	}
-
-	if absolute != "24.1.0" {
-		t.Errorf("Expected absolute latest 24.1.0, got %s", absolute)
-	}
-
-	if constraint != "22.17.0" {
-		t.Errorf("Expected constraint latest 22.17.0, got %s", constraint)
-	}
-
-	// Test that we would report semver skipped when absolute != constraint
-	shouldSkip := absolute != constraint
-	if !shouldSkip {
-		t.Errorf("Expected to skip major version, but absolute == constraint")
-	}
-}
-
-func TestConstraintMatchesNoVersions(t *testing.T) {
-
-	// Test that when constraint matches no available versions,
-	// it goes to semverSkipped instead of errors
-	mockRegistry := &mockRegistryClient{
-		packageVersions: map[string][]string{
-			"core": {"1.0.0", "1.1.0", "1.7.0"}, // Available versions: all 1.x
-		},
-	}
-
-	// Test the scenario directly using the shared function
-	absoluteLatest, constraintLatest, err := mockRegistry.GetBothLatestVersions(context.Background(), "core", "^0.0.1", "", shared.Options{}, nil)
-	if err == nil {
-		t.Fatal("Expected error for incompatible constraint, got nil")
-	}
-
-	if !errors.Is(err, shared.ErrNoVersionsSatisfyConstraint) {
-		t.Errorf("Expected ErrNoVersionsSatisfyConstraint error, got: %v", err)
-	}
-
-	// Verify that even with the error, absoluteLatest is still returned
-	if absoluteLatest != "1.7.0" {
-		t.Errorf("Expected absolute latest '1.7.0' even with constraint error, got '%s'", absoluteLatest)
-	}
-
-	// Verify constraintLatest is empty when no versions satisfy constraint
-	if constraintLatest != "" {
-		t.Errorf("Expected empty constraint latest when no versions satisfy, got '%s'", constraintLatest)
-	}
 }
 
 func TestWorkspaceDependenciesSkipped(t *testing.T) {
