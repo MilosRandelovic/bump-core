@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.2]
+
+- Fail the symlink and hard-link tests when the environment cannot create a link instead of skipping them
+- Remove tests that repeated other tests or exercised no bump-core code, and test that cache saves drop expired entries and that hosted Pub URLs ending in a slash reach the API path
+- Return stateless npm and Pub pattern providers and drop the Pub configuration error path that parsing never took
+- Stop cleaning expired cache entries before a save that already drops them
+
 ## [2.2.1]
 
 - Reject unknown and malformed sidecar and cache fields and require request IDs explicitly
