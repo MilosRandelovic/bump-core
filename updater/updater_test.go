@@ -429,6 +429,7 @@ func TestProductionCheckClassifiesConstraintMismatch(t *testing.T) {
 }
 
 func TestCheckOutdatedEndToEndWithNPMRegistry(t *testing.T) {
+	// Keeps the npm registry client from reading the user's ~/.npmrc.
 	t.Setenv("HOME", t.TempDir())
 	registry := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")

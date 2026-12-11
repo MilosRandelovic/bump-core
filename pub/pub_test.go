@@ -747,9 +747,7 @@ func TestParsePubTokensFile(t *testing.T) {
 }
 
 func TestPubConfigLogsMalformedTokenFile(t *testing.T) {
-	homeDirectory := t.TempDir()
-	t.Setenv("HOME", homeDirectory)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(homeDirectory, ".config"))
+	isolateUserConfiguration(t)
 	configDirectory, err := os.UserConfigDir()
 	if err != nil {
 		t.Fatal(err)
@@ -773,9 +771,7 @@ func TestPubConfigLogsMalformedTokenFile(t *testing.T) {
 }
 
 func TestRegistryClientCachesPubConfiguration(t *testing.T) {
-	homeDirectory := t.TempDir()
-	t.Setenv("HOME", homeDirectory)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(homeDirectory, ".config"))
+	isolateUserConfiguration(t)
 	configDirectory, err := os.UserConfigDir()
 	if err != nil {
 		t.Fatal(err)

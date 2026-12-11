@@ -16,6 +16,12 @@ import (
 	"github.com/MilosRandelovic/bump-core/v2/shared"
 )
 
+// isolateUserConfiguration points HOME at a temporary directory so the test never reads the user's ~/.npmrc.
+func isolateUserConfiguration(t *testing.T) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+}
+
 func applyTestUpdate(filePath string, outdated []shared.OutdatedDependency, updater *Updater, options shared.Options) error {
 	if err := updater.ValidateOptions(options); err != nil {
 		return err
@@ -28,7 +34,7 @@ func applyTestUpdate(filePath string, outdated []shared.OutdatedDependency, upda
 }
 
 func TestRegistryClientPreservesAbsoluteLatestOnConstraintError(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	isolateUserConfiguration(t)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(response, `{"dist-tags":{"latest":"1.7.0"},"versions":{"1.0.0":{"version":"1.0.0"},"1.7.0":{"version":"1.7.0"}}}`)
@@ -47,7 +53,7 @@ func TestRegistryClientPreservesAbsoluteLatestOnConstraintError(t *testing.T) {
 }
 
 func TestRegistryClientMinimumAgeSelectsNewestEligibleVersion(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	isolateUserConfiguration(t)
 	now := time.Date(2026, time.August, 16, 12, 0, 0, 0, time.UTC)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
@@ -82,7 +88,7 @@ func TestRegistryClientMinimumAgeSelectsNewestEligibleVersion(t *testing.T) {
 }
 
 func TestRegistryClientMinimumAgeReturnsNoCandidateWhenAllVersionsAreYoung(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	isolateUserConfiguration(t)
 	now := time.Date(2026, time.August, 16, 12, 0, 0, 0, time.UTC)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
@@ -100,7 +106,7 @@ func TestRegistryClientMinimumAgeReturnsNoCandidateWhenAllVersionsAreYoung(t *te
 }
 
 func TestRegistryClientMinimumAgeRejectsUnverifiableVersions(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	isolateUserConfiguration(t)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(response, `{"dist-tags":{"latest":"1.0.0"},"versions":{"1.0.0":{"version":"1.0.0"}},"time":{}}`)
@@ -116,7 +122,7 @@ func TestRegistryClientMinimumAgeRejectsUnverifiableVersions(t *testing.T) {
 }
 
 func TestRegistryClientRejectsOversizedResponse(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	isolateUserConfiguration(t)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Length", fmt.Sprint(maxRegistryResponseSize+1))
 		response.WriteHeader(http.StatusOK)
@@ -143,7 +149,7 @@ func (errorAfterRegistryLimitReader) Read(data []byte) (int, error) {
 }
 
 func TestRegistryClientRejectsOversizedStreamWithoutContentLength(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	isolateUserConfiguration(t)
 	previousTransport := http.DefaultTransport
 	http.DefaultTransport = registryRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		return &http.Response{
@@ -881,7 +887,7 @@ func TestGetAuthTokenForRegistryUsesLongestPathPrefix(t *testing.T) {
 }
 
 func TestRegistryClientSendsPathScopedAuthToken(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	isolateUserConfiguration(t)
 	var receivedAuthorization string
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		receivedAuthorization = request.Header.Get("Authorization")
@@ -910,7 +916,7 @@ func TestRegistryClientSendsPathScopedAuthToken(t *testing.T) {
 
 func TestRegistryClientCachesNPMConfiguration(t *testing.T) {
 	projectDirectory := t.TempDir()
-	t.Setenv("HOME", t.TempDir())
+	isolateUserConfiguration(t)
 	npmrcPath := filepath.Join(projectDirectory, ".npmrc")
 	if err := os.WriteFile(npmrcPath, []byte("@company:registry=https://first.example.test/npm\n"), 0o600); err != nil {
 		t.Fatal(err)
