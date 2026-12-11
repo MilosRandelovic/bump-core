@@ -466,6 +466,14 @@ func TestCacheSaveEntriesDropsExpiredEntries(t *testing.T) {
 	cache := newTestCache(t, cachePath)
 	cache.Set(CacheEntry{PackageName: "expired", Type: "npm", Constraint: "*", Expiry: cacheTestTime.Add(-time.Hour)})
 	cache.Set(CacheEntry{PackageName: "valid", Type: "npm", Constraint: "*", Expiry: cacheTestTime.Add(time.Hour)})
+	onDisk := CacheEntry{PackageName: "expired-on-disk", Type: "npm", Constraint: "*", Expiry: cacheTestTime.Add(-time.Hour)}
+	diskData, err := json.Marshal(cacheFile{Version: cacheFormatVersion, Entries: []CacheEntry{onDisk}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cachePath, diskData, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := cache.SaveEntries(context.Background()); err != nil {
 		t.Fatal(err)
 	}
