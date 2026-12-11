@@ -275,7 +275,7 @@ func TestServerCheckWiresVerboseLogsAndGlobalProgress(t *testing.T) {
 		if got := messageType(t, messages[index]); got != expected {
 			t.Fatalf("message %d type = %q, expected %q", index, got, expected)
 		}
-		// Log and progress messages carry the id of the request that produced them.
+		// Every message, log and progress included, carries the id of the request that produced it.
 		var id int
 		if err := json.Unmarshal(messages[index]["id"], &id); err != nil || id != 8 {
 			t.Fatalf("message %d id = %d (%v), expected the request id 8", index, id, err)
