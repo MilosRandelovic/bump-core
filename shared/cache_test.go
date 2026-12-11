@@ -255,12 +255,6 @@ func TestCacheSaveEntriesLocksAcrossProcesses(t *testing.T) {
 	if cachePath != "" {
 		cache := newTestCache(t, cachePath)
 		cache.Set(CacheEntry{PackageName: os.Getenv("BUMP_CACHE_SAVE_TEST_NAME"), Type: "npm", Constraint: "*", Expiry: cacheTestTime.Add(time.Hour)})
-		if os.Getenv("BUMP_CACHE_SAVE_TEST_MODE") == "merge" {
-			if err := cache.SaveEntries(context.Background()); err != nil {
-				t.Fatal(err)
-			}
-			return
-		}
 		attempted := os.NewFile(3, "attempted")
 		cancelReader := os.NewFile(4, "cancel")
 		ctx, cancel := context.WithCancel(context.Background())
@@ -288,12 +282,7 @@ func TestCacheSaveEntriesLocksAcrossProcesses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	locked := true
-	defer func() {
-		if locked {
-			releaseCachePersistenceLock(lockFile)
-		}
-	}()
+	defer releaseCachePersistenceLock(lockFile)
 	attemptReader, attemptWriter, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -344,133 +333,6 @@ func TestCacheSaveEntriesLocksAcrossProcesses(t *testing.T) {
 	if _, err := os.Stat(cachePath); !os.IsNotExist(err) {
 		t.Fatalf("cache was written while another process held its lock: stat error = %v", err)
 	}
-	releaseCachePersistenceLock(lockFile)
-	locked = false
-	results := make(chan error, 2)
-	for _, name := range []string{"first", "second"} {
-		childContext, stopChild := context.WithTimeout(context.Background(), 10*time.Second)
-		defer stopChild()
-		child := exec.CommandContext(childContext, os.Args[0], "-test.run=^TestCacheSaveEntriesLocksAcrossProcesses$")
-		child.Env = append(os.Environ(), "BUMP_CACHE_SAVE_TEST_PATH="+cachePath, "BUMP_CACHE_SAVE_TEST_NAME="+name, "BUMP_CACHE_SAVE_TEST_MODE=merge")
-		var childOutput bytes.Buffer
-		child.Stdout = &childOutput
-		child.Stderr = &childOutput
-		if err := child.Start(); err != nil {
-			t.Fatalf("start child %s: %v", name, err)
-		}
-		go func() {
-			if err := child.Wait(); err != nil {
-				results <- fmt.Errorf("child %s: %w (command context: %v): %s", name, err, childContext.Err(), childOutput.String())
-				return
-			}
-			results <- nil
-		}()
-	}
-	for range 2 {
-		if err := <-results; err != nil {
-			t.Fatal(err)
-		}
-	}
-	data, err := os.ReadFile(cachePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var persisted cacheFile
-	if err := json.Unmarshal(data, &persisted); err != nil || persisted.Version != cacheFormatVersion {
-		t.Fatalf("saved cache is invalid: %v, %#v", err, persisted)
-	}
-	if len(persisted.Entries) != 2 {
-		t.Fatalf("saved entries = %#v, expected both child entries", persisted.Entries)
-	}
-	for _, name := range []string{"first", "second"} {
-		found := false
-		for _, entry := range persisted.Entries {
-			found = found || entry.PackageName == name
-		}
-		if !found {
-			t.Fatalf("missing %s entry: %#v", name, persisted.Entries)
-		}
-	}
-}
-
-func TestCacheBasicOps(t *testing.T) {
-	cachePath := getTestCachePath(t)
-
-	// Create cache without auto-loading
-	cache := newTestCache(t, cachePath)
-
-	entry := CacheEntry{
-		PackageName:      "test-package",
-		Type:             "npm",
-		Registry:         "https://registry.npmjs.org",
-		CurrentVersion:   "1.0.0",
-		Constraint:       "^1.0.0",
-		AbsoluteLatest:   "2.0.0",
-		ConstraintLatest: "2.0.0",
-		Expiry:           cacheTestTime.Add(10 * time.Minute),
-	}
-	cache.Set(entry)
-
-	key := GenerateCacheKey(entry.PackageName, entry.Type, entry.Registry, entry.CurrentVersion, entry.Constraint, Options{})
-	got, ok := cache.Get(key)
-	if !ok {
-		t.Fatalf("expected cache hit")
-	}
-	if got.AbsoluteLatest != "2.0.0" {
-		t.Errorf("expected latest version 2.0.0, got %s", got.AbsoluteLatest)
-	}
-
-	if err := cache.SaveEntries(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	reloadedCache := newTestCache(t, cachePath)
-	if err := reloadedCache.LoadEntries(); err != nil {
-		t.Fatal(err)
-	}
-	persistedEntry, found := reloadedCache.Get(key)
-	if !found || persistedEntry.AbsoluteLatest != "2.0.0" {
-		t.Errorf("expected persisted cache hit")
-	}
-
-}
-
-func TestCacheRegistryDifferentiation(t *testing.T) {
-	cachePath := getTestCachePath(t)
-	cache := newTestCache(t, cachePath)
-
-	entryNpm := CacheEntry{
-		PackageName:      "foo",
-		Type:             "npm",
-		Registry:         "https://registry.npmjs.org",
-		CurrentVersion:   "1.0.0",
-		Constraint:       "*",
-		AbsoluteLatest:   "2.0.0",
-		ConstraintLatest: "2.0.0",
-		Expiry:           cacheTestTime.Add(10 * time.Minute),
-	}
-	entryPub := CacheEntry{
-		PackageName:      "foo",
-		Type:             "pub",
-		Registry:         "https://pub.dev",
-		CurrentVersion:   "1.0.0",
-		Constraint:       "*",
-		AbsoluteLatest:   "3.0.0",
-		ConstraintLatest: "3.0.0",
-		Expiry:           cacheTestTime.Add(10 * time.Minute),
-	}
-	cache.Set(entryNpm)
-	cache.Set(entryPub)
-
-	npmKey := GenerateCacheKey(entryNpm.PackageName, entryNpm.Type, entryNpm.Registry, entryNpm.CurrentVersion, entryNpm.Constraint, Options{})
-	pubKey := GenerateCacheKey(entryPub.PackageName, entryPub.Type, entryPub.Registry, entryPub.CurrentVersion, entryPub.Constraint, Options{})
-
-	if got, ok := cache.Get(npmKey); !ok || got.AbsoluteLatest != "2.0.0" {
-		t.Errorf("expected npm cache hit")
-	}
-	if got, ok := cache.Get(pubKey); !ok || got.AbsoluteLatest != "3.0.0" {
-		t.Errorf("expected pub cache hit")
-	}
-
 }
 
 func TestCacheDifferentiatesSamePackageAcrossRegistries(t *testing.T) {
@@ -597,6 +459,36 @@ func TestCacheExpiredCleanup(t *testing.T) {
 		t.Errorf("expected expired entry to not be accessible")
 	}
 
+}
+
+func TestCacheSaveEntriesDropsExpiredEntries(t *testing.T) {
+	cachePath := getTestCachePath(t)
+	cache := newTestCache(t, cachePath)
+	cache.Set(CacheEntry{PackageName: "expired", Type: "npm", Constraint: "*", Expiry: cacheTestTime.Add(-time.Hour)})
+	cache.Set(CacheEntry{PackageName: "valid", Type: "npm", Constraint: "*", Expiry: cacheTestTime.Add(time.Hour)})
+	onDisk := CacheEntry{PackageName: "expired-on-disk", Type: "npm", Constraint: "*", Expiry: cacheTestTime.Add(-time.Hour)}
+	diskData, err := json.Marshal(cacheFile{Version: cacheFormatVersion, Entries: []CacheEntry{onDisk}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cachePath, diskData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cache.SaveEntries(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(cachePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var persisted cacheFile
+	if err := json.Unmarshal(data, &persisted); err != nil {
+		t.Fatal(err)
+	}
+	if len(persisted.Entries) != 1 || persisted.Entries[0].PackageName != "valid" {
+		t.Fatalf("saved entries = %#v, expected only the unexpired entry", persisted.Entries)
+	}
 }
 
 func TestConcurrentCacheSavesMergeEntries(t *testing.T) {
