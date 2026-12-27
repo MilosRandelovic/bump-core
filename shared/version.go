@@ -10,7 +10,7 @@ import (
 )
 
 // Version is the single source of truth for the bump version across all repositories.
-const Version = "2.2.1"
+const Version = "2.2.2"
 
 var (
 	versionPrefixCaptureRegex = regexp.MustCompile(`^([\^~>=<]+)`)

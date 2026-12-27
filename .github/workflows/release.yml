@@ -58,11 +58,8 @@ jobs:
           echo "::error::Tag ${{ steps.version.outputs.tag }} already exists. Bump shared.Version before merging to main."
           exit 1
         fi
-        echo "skip=false" >> "$GITHUB_OUTPUT"
-      id: check_tag
 
     - name: Get previous tag for release notes
-      if: steps.check_tag.outputs.skip != 'true'
       id: previous_tag
       run: |
         git fetch --tags --prune-tags
@@ -70,13 +67,11 @@ jobs:
         echo "previous_tag=$PREVIOUS_TAG" >> "$GITHUB_OUTPUT"
 
     - name: Create and push tag
-      if: steps.check_tag.outputs.skip != 'true'
       run: |
         git tag "${{ steps.version.outputs.tag }}"
         git push origin "${{ steps.version.outputs.tag }}"
 
     - name: Generate release notes
-      if: steps.check_tag.outputs.skip != 'true'
       id: release_notes
       run: |
         PREVIOUS_TAG="${{ steps.previous_tag.outputs.previous_tag }}"
@@ -89,7 +84,6 @@ jobs:
         echo "notes_file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
 
     - name: Create GitHub Release
-      if: steps.check_tag.outputs.skip != 'true'
       run: gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file "$RELEASE_NOTES_FILE"
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -97,7 +91,6 @@ jobs:
         RELEASE_NOTES_FILE: ${{ steps.release_notes.outputs.notes_file }}
 
     - name: Update homebrew-bump dependency
-      if: steps.check_tag.outputs.skip != 'true'
       working-directory: homebrew-bump
       env:
         CORE_TAG: ${{ steps.version.outputs.tag }}
@@ -107,7 +100,6 @@ jobs:
         make smoke
 
     - name: Create homebrew-bump update pull request
-      if: steps.check_tag.outputs.skip != 'true'
       uses: peter-evans/create-pull-request@v8
       with:
         token: ${{ secrets.HOMEBREW_BUMP_PAT }}

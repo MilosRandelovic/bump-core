@@ -20,9 +20,9 @@ type registryConfig struct {
 	AuthToken string
 }
 
-// parsePubConfig parses pub configuration from various sources
-// This mimics how pub handles registry configuration
-func parsePubConfig(log shared.LogFunc) (*pubConfig, error) {
+// parsePubConfig returns the pub.dev registry, always present, plus any hosted registries and tokens from dart's pub-tokens.json.
+// A user config directory that cannot be resolved, or a token file that cannot be read or parsed, is skipped, and reported through log when one is given, never returned as an error.
+func parsePubConfig(log shared.LogFunc) *pubConfig {
 	config := &pubConfig{
 		Registries: make(map[string]registryConfig),
 	}
@@ -39,7 +39,7 @@ func parsePubConfig(log shared.LogFunc) (*pubConfig, error) {
 		}
 	}
 
-	return config, nil
+	return config
 }
 
 // parsePubTokensConfig reads authentication tokens from dart pub cache

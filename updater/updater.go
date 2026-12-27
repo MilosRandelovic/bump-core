@@ -178,7 +178,6 @@ func checkOutdatedWithRegistryClient(ctx context.Context, dependencies []shared.
 
 	// Save cache if it was used
 	if cache != nil {
-		cache.CleanExpiredEntries()
 		if err := cache.SaveEntries(ctx); err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return nil, fmt.Errorf("save cache: %w", err)

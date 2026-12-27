@@ -23,23 +23,16 @@ func (patternProvider *PatternProvider) GetReplacement(dependency shared.Outdate
 }
 
 // Updater supplies npm-specific dependency update rules.
-type Updater struct {
-	patternProvider *PatternProvider
-}
+type Updater struct{}
 
-// NewUpdater returns an npm updater with its package.json pattern provider initialized.
+// NewUpdater returns an npm updater.
 func NewUpdater() *Updater {
-	return &Updater{
-		patternProvider: &PatternProvider{},
-	}
+	return &Updater{}
 }
 
-// GetPatternProvider returns the package.json pattern provider and also initializes a zero-value Updater.
+// GetPatternProvider returns the package.json pattern provider.
 func (updater *Updater) GetPatternProvider() shared.PatternProvider {
-	if updater.patternProvider == nil {
-		updater.patternProvider = &PatternProvider{}
-	}
-	return updater.patternProvider
+	return &PatternProvider{}
 }
 
 // ValidateOptions accepts all currently defined update options for npm.

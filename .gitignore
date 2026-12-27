@@ -1,5 +1,4 @@
 # Build output
-/bump
 /bump-core
 /bump-mcp
 homebrew-bump
@@ -12,7 +11,3 @@ go.work
 
 # OS files
 .DS_Store
-
-# Package files for testing
-/package*.json
-/pubspec*.yaml

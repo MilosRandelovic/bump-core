@@ -2,7 +2,7 @@ CORE_BINARY_NAME := bump-core
 MCP_BINARY_NAME := bump-mcp
 ACTIONLINT_VERSION := v1.7.12
 
-.PHONY: all build test clean workflow-lint
+.PHONY: build test clean workflow-lint
 
 build:
 	go build -o $(CORE_BINARY_NAME) ./cmd/bump-core

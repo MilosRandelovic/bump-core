@@ -53,6 +53,24 @@ func runProtocolInput(t *testing.T, input string, configure func(*Server)) []map
 	return messages
 }
 
+func decodeResponsesByID(t *testing.T, output *bytes.Buffer) map[int]map[string]json.RawMessage {
+	t.Helper()
+	decoder := json.NewDecoder(output)
+	responses := make(map[int]map[string]json.RawMessage)
+	for decoder.More() {
+		var message map[string]json.RawMessage
+		if err := decoder.Decode(&message); err != nil {
+			t.Fatal(err)
+		}
+		var id int
+		if err := json.Unmarshal(message["id"], &id); err != nil {
+			t.Fatal(err)
+		}
+		responses[id] = message
+	}
+	return responses
+}
+
 func TestServerRejectsTrailingJSON(t *testing.T) {
 	for _, test := range []struct {
 		name, tail, errorContains string
@@ -256,6 +274,11 @@ func TestServerCheckWiresVerboseLogsAndGlobalProgress(t *testing.T) {
 	for index, expected := range expectedTypes {
 		if got := messageType(t, messages[index]); got != expected {
 			t.Fatalf("message %d type = %q, expected %q", index, got, expected)
+		}
+		// Every message, log and progress included, carries the id of the request that produced it.
+		var id int
+		if err := json.Unmarshal(messages[index]["id"], &id); err != nil || id != 8 {
+			t.Fatalf("message %d id = %d (%v), expected the request id 8", index, id, err)
 		}
 	}
 	var progressMessage ProgressMessage
@@ -464,19 +487,7 @@ func TestServerCancelsActiveCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	decoder := json.NewDecoder(&output)
-	responses := make(map[int]map[string]json.RawMessage)
-	for decoder.More() {
-		var message map[string]json.RawMessage
-		if err := decoder.Decode(&message); err != nil {
-			t.Fatal(err)
-		}
-		var id int
-		if err := json.Unmarshal(message["id"], &id); err != nil {
-			t.Fatal(err)
-		}
-		responses[id] = message
-	}
+	responses := decodeResponsesByID(t, &output)
 	if messageType(t, responses[41]) != "error" || !strings.Contains(string(responses[41]["error"]), "cancelled") {
 		t.Fatalf("check response = %#v", responses[41])
 	}
@@ -528,19 +539,7 @@ func TestServerCancelsActiveUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	decoder := json.NewDecoder(&output)
-	responses := make(map[int]map[string]json.RawMessage)
-	for decoder.More() {
-		var message map[string]json.RawMessage
-		if err := decoder.Decode(&message); err != nil {
-			t.Fatal(err)
-		}
-		var id int
-		if err := json.Unmarshal(message["id"], &id); err != nil {
-			t.Fatal(err)
-		}
-		responses[id] = message
-	}
+	responses := decodeResponsesByID(t, &output)
 	if messageType(t, responses[51]) != "error" || !strings.Contains(string(responses[51]["error"]), "cancelled") {
 		t.Fatalf("update response = %#v", responses[51])
 	}
@@ -596,58 +595,12 @@ func TestServerReportsSuccessfulUpdateWhenCancellationArrivesAfterCommit(t *test
 		t.Fatal(err)
 	}
 
-	decoder := json.NewDecoder(&output)
-	responses := make(map[int]map[string]json.RawMessage)
-	for decoder.More() {
-		var message map[string]json.RawMessage
-		if err := decoder.Decode(&message); err != nil {
-			t.Fatal(err)
-		}
-		var id int
-		if err := json.Unmarshal(message["id"], &id); err != nil {
-			t.Fatal(err)
-		}
-		responses[id] = message
-	}
+	responses := decodeResponsesByID(t, &output)
 	if messageType(t, responses[61]) != "result" {
 		t.Fatalf("update response = %#v", responses[61])
 	}
 	if messageType(t, responses[62]) != "result" || !strings.Contains(string(responses[62]["result"]), `"cancelled":true`) {
 		t.Fatalf("cancel response = %#v", responses[62])
-	}
-}
-
-func TestServerAssociatesLogsAndProgressWithRequest(t *testing.T) {
-	filePath := filepath.Join(t.TempDir(), "package.json")
-	messages := runProtocol(t, map[string]any{
-		"method": "check",
-		"id":     73,
-		"params": map[string]any{
-			"filePath": filePath, "registryType": "npm",
-			"options": map[string]any{"verbose": true, "noCache": true},
-		},
-	}, func(server *Server) {
-		server.parseDependencies = func(filePath string, registryType shared.RegistryType, options shared.Options, log shared.LogFunc) ([]shared.Dependency, error) {
-			log("parser")
-			return []shared.Dependency{{BaseDependency: shared.BaseDependency{Name: "example"}, Version: "1.0.0"}}, nil
-		}
-		server.checkOutdated = func(ctx context.Context, dependencies []shared.Dependency, registryType shared.RegistryType, options shared.Options, workingDirectory string, progress shared.ProgressFunc, log shared.LogFunc) (*shared.CheckResult, error) {
-			progress(shared.Progress{FileCurrent: 1, FileTotal: len(dependencies), Current: 1, Total: len(dependencies)})
-			return &shared.CheckResult{}, nil
-		}
-	})
-	for _, message := range messages {
-		typeName := messageType(t, message)
-		if typeName != "log" && typeName != "progress" {
-			continue
-		}
-		var id int
-		if err := json.Unmarshal(message["id"], &id); err != nil {
-			t.Fatal(err)
-		}
-		if id != 73 {
-			t.Fatalf("%s message id = %d", typeName, id)
-		}
 	}
 }
 

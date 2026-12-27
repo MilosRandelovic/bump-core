@@ -140,7 +140,7 @@ func TestPreparedFileUpdatePreservesSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(filepath.Base(targetPath), symlinkPath); err != nil {
-		t.Skipf("symlinks unavailable: %v", err)
+		t.Fatalf("this environment cannot create a symlink: %v", err)
 	}
 
 	prepared, err := PrepareDependenciesInFile(symlinkPath, []OutdatedDependency{{
@@ -177,7 +177,7 @@ func TestPrepareRejectsHardLinkedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.Link(filePath, otherPath); err != nil {
-		t.Skipf("hard links unavailable: %v", err)
+		t.Fatalf("this environment cannot create a hard link: %v", err)
 	}
 
 	_, err := PrepareDependenciesInFile(filePath, []OutdatedDependency{{
