@@ -99,6 +99,14 @@ For the shared selector and version-policy rules, see [dependency selection](doc
 
 The persistent cache is stored as versioned JSON in `~/.bump-cache`. Concurrent checks and separate `bump` processes merge their entries during persistence rather than overwriting one another.
 
+## Building
+
+```bash
+make build     # Build the sidecar and MCP binaries
+make test      # Run tests
+make clean     # Remove build artifacts
+```
+
 ## Frontends
 
 - [homebrew-bump](https://github.com/MilosRandelovic/homebrew-bump) — CLI tool (imports bump-core as a Go module)
