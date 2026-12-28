@@ -6,6 +6,7 @@ import (
 )
 
 func TestModuleVersion(t *testing.T) {
+	// The path is written out rather than taken from modulePath, so that a wrong modulePath fails.
 	core := func(version string) debug.Module {
 		return debug.Module{Path: "github.com/MilosRandelovic/bump-core/v2", Version: version}
 	}
