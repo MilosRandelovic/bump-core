@@ -3,11 +3,39 @@ name: Release
 on:
   push:
     branches: [ main ]
-    paths-ignore:
-    - .github/**
+
+# One release at a time, because two runs that overlap could work out the same version.
+concurrency:
+  group: release
 
 jobs:
+  # The next version, from the semver labels of the pull requests merged since the last version tag. The release job runs
+  # only when one of them ships something.
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      tag: ${{ steps.next.outputs.tag }}
+      skip: ${{ steps.next.outputs.skip }}
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+        fetch-tags: true
+
+    - name: Work out the next version
+      id: next
+      uses: MilosRandelovic/ci-actions/actions/git-version-auto@main
+      with:
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+
   release:
+    needs: version
+    if: needs.version.outputs.skip == 'false'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -25,75 +53,32 @@ jobs:
         path: homebrew-bump
         token: ${{ secrets.HOMEBREW_BUMP_PAT }}
 
-    - name: Set up Go
-      uses: actions/setup-go@v7
-      with:
-        go-version: '1.26'
+    - name: Set up Go and download dependencies
+      uses: MilosRandelovic/ci-actions/actions/setup-go@main
 
-    - name: Install dependencies
-      run: go mod download
-
-    - name: Build sidecar binary
-      run: make build
-
-    - name: Extract version
-      id: version
-      run: |
-        VERSION=$(./bump-core --version)
-        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-        echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
-
-    - name: Configure git
-      run: |
-        git config user.name "github-actions[bot]"
-        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-    - name: Validate version
-      run: |
-        if ! grep -Fqx "## [${{ steps.version.outputs.version }}]" CHANGELOG.md; then
-          echo "::error::CHANGELOG.md has no section for version ${{ steps.version.outputs.version }}."
-          exit 1
-        fi
-        if git show-ref --verify --quiet "refs/tags/${{ steps.version.outputs.tag }}"; then
-          echo "::error::Tag ${{ steps.version.outputs.tag }} already exists. Bump shared.Version before merging to main."
-          exit 1
-        fi
-
-    - name: Get previous tag for release notes
-      id: previous_tag
-      run: |
-        git fetch --tags --prune-tags
-        PREVIOUS_TAG=$(git tag -l --sort=-version:refname | head -n1 || echo "")
-        echo "previous_tag=$PREVIOUS_TAG" >> "$GITHUB_OUTPUT"
-
-    - name: Create and push tag
-      run: |
-        git tag "${{ steps.version.outputs.tag }}"
-        git push origin "${{ steps.version.outputs.tag }}"
-
-    - name: Generate release notes
-      id: release_notes
-      run: |
-        PREVIOUS_TAG="${{ steps.previous_tag.outputs.previous_tag }}"
-        NOTES_FILE="$RUNNER_TEMP/release-notes.md"
-        if [ -n "$PREVIOUS_TAG" ]; then
-          git log --no-merges --pretty=format:"- %s %h" "${PREVIOUS_TAG}..HEAD" > "$NOTES_FILE"
-        else
-          git log --no-merges --pretty=format:"- %s %h" -50 > "$NOTES_FILE"
-        fi
-        echo "notes_file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
-
-    - name: Create GitHub Release
-      run: gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file "$RELEASE_NOTES_FILE"
+    # A tag for a major version the module path does not name can never be fetched, and the Go module proxy keeps it for
+    # good, so a semver:major label without the import-path change stops here, before the tag.
+    - name: Check the major version against the module path
       env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        RELEASE_TAG: ${{ steps.version.outputs.tag }}
-        RELEASE_NOTES_FILE: ${{ steps.release_notes.outputs.notes_file }}
+        VERSION: ${{ needs.version.outputs.version }}
+      run: |
+        module=$(go list -m)
+        if [ "${module##*/}" != "v${VERSION%%.*}" ]; then
+          echo "::error::Version $VERSION does not fit the module path $module. Change the path for a new major version, or correct the pull request's semver label, then run this again."
+          exit 1
+        fi
+
+    - name: Create the tag and the GitHub release
+      uses: MilosRandelovic/ci-actions/actions/release-github@main
+      with:
+        tag: ${{ needs.version.outputs.tag }}
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+        changelog: CHANGELOG.md
 
     - name: Update homebrew-bump dependency
       working-directory: homebrew-bump
       env:
-        CORE_TAG: ${{ steps.version.outputs.tag }}
+        CORE_TAG: ${{ needs.version.outputs.tag }}
       run: |
         go get "github.com/MilosRandelovic/bump-core/v2@${CORE_TAG}"
         go mod tidy
@@ -104,15 +89,15 @@ jobs:
       with:
         token: ${{ secrets.HOMEBREW_BUMP_PAT }}
         path: homebrew-bump
-        commit-message: "Update bump-core to ${{ steps.version.outputs.tag }}"
-        title: "Update bump-core to ${{ steps.version.outputs.tag }}"
+        commit-message: "Update bump-core to ${{ needs.version.outputs.tag }}"
+        title: "Update bump-core to ${{ needs.version.outputs.tag }}"
         body: |
-          Automated dependency update triggered by the release of bump-core ${{ steps.version.outputs.tag }}.
+          Automated dependency update triggered by the release of bump-core ${{ needs.version.outputs.tag }}.
 
-          - Bumps `github.com/MilosRandelovic/bump-core/v2` to `${{ steps.version.outputs.tag }}`
+          - Bumps `github.com/MilosRandelovic/bump-core/v2` to `${{ needs.version.outputs.tag }}`
           - Runs `go mod tidy`
 
           Merging this PR to `main` triggers the release workflow, which tags the release and opens the Homebrew formula update PR.
-        branch: dependency/bump-core-${{ steps.version.outputs.tag }}
+        branch: dependency/bump-core-${{ needs.version.outputs.tag }}
         delete-branch: true
         labels: dependencies

@@ -59,9 +59,11 @@ Keep MCP version policy and target selection identical to the sidecar. Forward t
 
 ## Release
 
-`shared.Version` is the release source of truth. Every version needs an exact `## [x.y.z]` section in `CHANGELOG.md` before merge, and major versions must follow Go module import-path rules.
+No file declares the version. The release workflow works it out from the semver labels of the pull requests merged since the last tag: `semver:major`, `semver:minor` or `semver:patch` for a change that ships, and `semver:none` for one no user or importer would notice, such as tests or documentation. A pull request with no semver label counts as minor and ships, and a merge labelled `semver:none` releases nothing by itself. `shared.Version` reads the version Go recorded for this module in the running binary, so never write one into the source. A `semver:major` change must also change the module path and every import to the new major version, by Go's import-path rules; the workflow stops before tagging when the two disagree.
 
-Required, up-to-date PR CI owns formatting, vet, and tests. The release workflow rejects an existing tag. Workflow actions use their latest supported major tags.
+A pull request that ships adds its lines to `CHANGELOG.md` under the day it was opened, in New Zealand time; the lines added since the last tag are the release's notes.
+
+Required, up-to-date PR CI owns formatting, vet, and tests. The version and release steps are actions of [ci-actions](https://github.com/MilosRandelovic/ci-actions). Workflow actions use their latest supported major tags.
 
 Follow the [release order](README.md#release) when changing public APIs used by the CLI.
 

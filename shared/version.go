@@ -9,9 +9,6 @@ import (
 	"github.com/Masterminds/semver/v3"
 )
 
-// Version is the single source of truth for the bump version across all repositories.
-const Version = "2.2.2"
-
 var (
 	versionPrefixCaptureRegex = regexp.MustCompile(`^([\^~>=<]+)`)
 	versionTokenRegex         = regexp.MustCompile(`[vV]?\d+(?:\.\d+){0,2}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?`)

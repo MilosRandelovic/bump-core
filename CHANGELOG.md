@@ -1,5 +1,7 @@
 # Changelog
 
+Grouped by the day each pull request was opened, in New Zealand time, newest first; 2.2.2 and earlier are grouped by version. Each release on GitHub lists the entries it shipped.
+
 ## [2.2.2]
 
 - Stop `GetPatternProvider` writing to its Updater: it returns a fresh provider on each call
