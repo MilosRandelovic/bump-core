@@ -114,7 +114,7 @@ make clean     # Remove build artifacts
 
 ## Release
 
-Set `shared.Version`, add the matching `CHANGELOG.md` section, and merge the pull request to `main`. The release workflow builds the sidecar to read its version, creates the version tag and source release, and opens the matching bump-core update pull request in `homebrew-bump`.
+Label the pull request `semver:major`, `semver:minor` or `semver:patch`, or `semver:none` when it ships nothing, add its lines to `CHANGELOG.md` under the day it was opened, and merge it to `main`. A pull request with no semver label counts as minor. The release workflow raises the last version by the highest label merged since it, creates the version tag and source release, and opens the matching bump-core update pull request in `homebrew-bump`.
 
 Before a core API removal, merge any compatible CLI preparation into `homebrew-bump` while it still pins the released core version: the core release workflow builds that repository's `main`. Merge the generated dependency-pin update only after the core release completes.
 

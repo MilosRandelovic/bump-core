@@ -11,13 +11,8 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v7
 
-    - name: Set up Go
-      uses: actions/setup-go@v7
-      with:
-        go-version: '1.26'
-
-    - name: Install dependencies
-      run: go mod download
+    - name: Set up Go and download dependencies
+      uses: MilosRandelovic/ci-actions/actions/setup-go@main
 
     - name: Check formatting
       run: test -z "$(gofmt -l .)"
