@@ -6,7 +6,9 @@ import (
 )
 
 func TestModuleVersion(t *testing.T) {
-	core := func(version string) debug.Module { return debug.Module{Path: modulePath, Version: version} }
+	core := func(version string) debug.Module {
+		return debug.Module{Path: "github.com/MilosRandelovic/bump-core/v2", Version: version}
+	}
 	coreDependency := core("v2.3.0")
 	other := debug.Module{Path: "example.com/other", Version: "v9.9.9"}
 	cases := []struct {
