@@ -41,8 +41,8 @@ jobs:
       if: steps.version.outputs.skip == 'false'
       uses: MilosRandelovic/ci-actions/actions/setup-go@main
 
-    # Go refuses a version whose major number the module path does not name, and the next version is worked out from the
-    # last tag, so a semver:major label without the import-path change stops here, before the tag.
+    # Go refuses a version whose major number the module path does not name, and every later version would be counted
+    # from its tag, so a semver:major label without the import-path change stops here, before the tag.
     - name: Check the major version against the module path
       if: steps.version.outputs.skip == 'false'
       env:

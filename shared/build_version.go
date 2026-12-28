@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// modulePath is this module's path, taken from the package's own so that a new major version changes it in go.mod only.
+// modulePath is this module's path, taken from the package's own path, so it always agrees with go.mod.
 var modulePath = strings.TrimSuffix(reflect.TypeFor[Options]().PkgPath(), "/shared")
 
 // Version is the bump version across all repositories: the version of this module that Go recorded in the running
